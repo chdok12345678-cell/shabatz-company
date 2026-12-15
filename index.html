@@ -517,8 +517,6 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
 
 /* ---------- boot ---------- */
 
-(function(){lsLoad();try{seen=new Set(JSON.parse(localStorage.getItem("shabatz_seen")||"[]"))}catch(e){}const t=new Date();let s=sunday(t);if(s<pISO(cfg.firstWeek))s=pISO(cfg.firstWeek);weekISO=toISO(s);if(!isPost(weekISO)){weekISO=toISO(addD(s,7))}dayIdx=0;
- render();bootFb();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
 function showLogin(msg,btn){const l=$("#login");l.style.display="flex";$("#loginMsg").textContent=msg||"התחבר עם חשבון Google כדי להיכנס";$("#loginBtn").style.display=btn===false?"none":"inline-block"}
 function hideLogin(){$("#login").style.display="none"}
@@ -546,6 +544,8 @@ function bootFb(){
   if(isEd)tm(()=>db.collection("requests").onSnapshot(q=>{const nr=[];q.docs.forEach(d=>(cp(d.data()).items||[]).forEach(r=>nr.push(Object.assign({},r,{uid:d.id}))));if(!first)nr.filter(r=>!requests.some(x=>x.id===r.id)).forEach(r=>toast("🔔 בקשת יציאה חדשה: "+nm(r.person)));first=false;requests=nr;softRender()},er));
   else tm(()=>db.doc("requests/"+myUid).onSnapshot(s=>{requests=s.exists?(cp(s.data()).items||[]).map(r=>Object.assign({},r,{uid:myUid})):[];softRender()},er));
  })}
+(function(){lsLoad();try{seen=new Set(JSON.parse(localStorage.getItem("shabatz_seen")||"[]"))}catch(e){}const t=new Date();let s=sunday(t);if(s<pISO(cfg.firstWeek))s=pISO(cfg.firstWeek);weekISO=toISO(s);if(!isPost(weekISO)){weekISO=toISO(addD(s,7))}dayIdx=0;
+ render();bootFb();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 function setMode(on){const e=$("#mode");e.textContent=on?"מסונכרן":"שמירה מקומית בלבד";e.className="pill"+(on?"":" off")}
 </script>
 </body>
