@@ -167,7 +167,8 @@ function autoAssign(cfg,existing,leavesBy,mode){
   const assign={};
   if(mode!=="all") for(const k in existing){ const s=byKey[k], pid=existing[k]; if(s&&st[pid]){ assign[k]=pid; st[pid].ivs.push({s:s.t,e:s.e,rest:s.rest}); st[pid].hours+=s.e-s.t; st[pid].nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo); } }
   let gaps=0;
-  for(const s of slots){
+  const order=[...slots.filter(x=>x.pos.need),...slots.filter(x=>!x.pos.need)];
+  for(const s of order){
     if(assign[s.key]) continue;
     let best=null,bs=1e9; const nc=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo),night=nc>0;
     for(const p of people){
@@ -175,7 +176,7 @@ function autoAssign(cfg,existing,leavesBy,mode){
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       let sc=st[p.id].hours+(night?st[p.id].nights*6:0);
-      if(!s.pos.need&&(p.tags.length)) sc+=40;
+      if(!s.pos.need&&(p.tags.length)) sc+=400;
       const last=st[p.id].ivs.reduce((m,v)=>Math.max(m,v.e),-99); sc-=Math.min(s.t-last,48)*0.01;
       if(sc<bs){bs=sc;best=p;}
     }
