@@ -200,7 +200,7 @@ const DN=["ראשון","שני","שלישי","רביעי","חמישי","שישי
 const TABS=[["sched","שבצ״ק"],["cal","לוח שלי"],["req","בקשות"],["more","עוד"]];
 const MORE=["home","bal","ppl","set","wa"];
 const EM=[[/^(סמל|מ[״"']{1,2}מ)/,"⭐"],[/קלע/,"🎯"],[/נגביסט/,"🔫"],[/נהג/,"🚙"],[/חובש/,"⛑️"],[/חמליסט/,"🎧"],[/רחפנ/,"🚁"],[/איבו/,"🛸"],[/קשר/,"📡"],[/מטוליסט/,"🚀"],[/דרקוניסט/,"🐉"],[/שוטר/,"👮"],[/חוד/,"🗡️"],[/חזן/,"🎤"],[/הריקוד/,"💃"],[/מלשין/,"🐀"],[/סמך מ/,"🎖️"],[/רס[״"']{1,2}פ/,"📦"]];
-function em(p){if(!p)return"";const s=[];EM.forEach(([r,e])=>{if(r.test(p.role||"")&&!s.includes(e))s.push(e)});if((p.tags||[]).includes("hamal")&&!s.includes("🎧"))s.push("🎧");if((p.tags||[]).includes("cmd")&&!s.includes("⭐"))s.push("⭐");return s.join("")+(p.emoji||"")+(p.abroad?"🌍":"")}
+function em(p){if(!p)return"";if(p.emoji)return p.emoji;for(const [r,e] of EM){if(r.test(p.role||""))return e}if((p.tags||[]).includes("hamal"))return"🎧";if((p.tags||[]).includes("cmd"))return"⭐";return"🙂"}
 let myEmail="",auth=null,myUid=null,decisions={},lastSent=null,seen=new Set(),srT=null,isEd=false,cfg=defaultCfg(),schedules={},requests=[],homes=[],db=null,tab="sched",dayIdx=0,weekISO,balScope="week",balSort="nights",homeAt=null,saveT=null;
 
 function el(t,p,...k){const e=document.createElement(t);let v;if(p)for(const x in p){const val=p[x];if(x==="class")e.className=val;else if(x==="text")e.textContent=val;else if(x==="value"){v=val}else if(x==="checked")e.checked=!!val;else if(x.startsWith("on"))e.addEventListener(x.slice(2),val);else if(val!==false&&val!=null)e.setAttribute(x,val===true?"":val)}
