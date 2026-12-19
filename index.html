@@ -110,16 +110,17 @@ body{font-size:16px}
 
 <div id="layer"></div>
 <script>
+const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:4, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:6, nightFrom:22, nightTo:6,
+    v:5, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:12, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:8,rest:8,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
-      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,84],len:84,rest:8,lead:null,count:6,label:"לוחם"},
-      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[72],len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
+      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,60,108],len:60,rest:8,lead:null,count:6,label:"לוחם"},
+      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[60],end:156,len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
@@ -134,8 +135,8 @@ function genSlots(cfg){
   cfg.tasks.forEach((task,ti)=>{
     if(task.type==="block"){
       const bl=task.blocks||[0];
-      bl.forEach((t,k)=>{ const e=k+1<bl.length?bl[k+1]:168;
-        taskPositions(task).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:task.rest,d:Math.floor(t/24),h:t%24,block:true,k}));
+      bl.forEach((t,k)=>{ const e=k+1<bl.length?bl[k+1]:(task.end||168);
+        taskPositions(task).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:task.rest,d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
       });
       return;
     }
@@ -143,8 +144,8 @@ function genSlots(cfg){
       const n=Math.floor(24/task.len), starts=[];
       for(let k=0;k<n;k++) starts.push((cfg.offset+k*task.len)%24);
       starts.sort((a,b)=>a-b);
-      starts.forEach(h=>{
-        const t=24*d+h;
+      starts.map(c=>[c,(c-ORG+24)%24]).sort((a,b)=>a[1]-b[1]).forEach(([h,off])=>{
+        const t=24*d+off;
         taskPositions(task).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e:t+task.len,i,pos,rest:task.rest,d,h}));
       });
     }
@@ -169,7 +170,8 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
   const assign={};
   if(mode!=="all") for(const k in existing){ const s=byKey[k], pid=existing[k]; if(s&&st[pid]){ assign[k]=pid; st[pid].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]}); st[pid].cnt[catOf[s.task]]=(st[pid].cnt[catOf[s.task]]||0)+1; st[pid].hours+=s.e-s.t; st[pid].nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo); } }
   let gaps=0; const fresh={};
-  const order=[...slots.filter(x=>x.pos.need||x.pos.pref),...slots.filter(x=>!(x.pos.need||x.pos.pref))];
+  const isF=x=>x.pos.need||x.pos.pref, isB=x=>!isF(x)&&x.block;
+  const order=[...slots.filter(isF),...slots.filter(isB),...slots.filter(x=>!isF(x)&&!x.block)];
   for(const s of order){
     if(assign[s.key]) continue;
     let best=null,bs=1e9; const nc=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo),night=nc>0;
@@ -177,6 +179,7 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       if(s.pos.need&&!p.tags.includes(s.pos.need)) continue;
       if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("hamal")||p.tags.includes("natcmd"))) continue;
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
+      if(s.block&&!s.pos.need&&st[p.id].cnt[catOf[s.task]]) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       const cat=catOf[s.task];
       let sc=st[p.id].hours+(night?st[p.id].nights*12:0)+(st[p.id].cnt[cat]||0)*8;
@@ -249,10 +252,10 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   return J0();
 }
 if(typeof module!=="undefined") module.exports={defaultCfg,autoAssign,genSlots};
-function isNight(s,e,nf,nt){ for(let k=-1;k<9;k++){ const lo=24*k+nf, hi=24*k+24+nt; if(s<hi&&lo<e) return true; } return false; }
+function isNight(s,e,nf,nt){ s+=ORG;e+=ORG; for(let k=-1;k<9;k++){ const lo=24*k+nf, hi=24*k+24+nt; if(s<hi&&lo<e) return true; } return false; }
 if(typeof module!=="undefined") module.exports.isNight=isNight;
 
-function nightCount(s,e,nf,nt){ let n=0; for(let k=-1;k<9;k++){ const lo=24*k+nf, hi=24*k+24+nt; if(s<hi&&lo<e) n++; } return n; }
+function nightCount(s,e,nf,nt){ s+=ORG;e+=ORG; let n=0; for(let k=-1;k<9;k++){ const lo=24*k+nf, hi=24*k+24+nt; if(s<hi&&lo<e) n++; } return n; }
 if(typeof module!=="undefined") module.exports.nightCount=nightCount;
 function autoAssign(cfg,existing,leavesBy,mode){
   let best=null;const K=(mode==="all")?36:18;
@@ -280,7 +283,7 @@ let myEmail="",auth=null,myUid=null,decisions={},lastSent=null,seen=new Set(),sr
 function el(t,p,...k){const e=document.createElement(t);let v;if(p)for(const x in p){const val=p[x];if(x==="class")e.className=val;else if(x==="text")e.textContent=val;else if(x==="value"){v=val}else if(x==="checked")e.checked=!!val;else if(x.startsWith("on"))e.addEventListener(x.slice(2),val);else if(val!==false&&val!=null)e.setAttribute(x,val===true?"":val)}
  k.flat(9).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)))});if(v!==undefined)e.value=v;return e}
 const p2=n=>String(n).padStart(2,"0");
-const pISO=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const pISO=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c,ORG)};
 const toISO=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const sunday=d=>addD(new Date(d.getFullYear(),d.getMonth(),d.getDate()),-((d.getDay()-cfg.dow+7)%7));
@@ -294,7 +297,7 @@ const pById=()=>Object.fromEntries(cfg.people.map(p=>[p.id,p]));
 const nm=id=>(pById()[id]||{name:"(נמחק)"}).name;
 const isPost=w=>{const n=Math.round((pISO(w)-pISO(cfg.refWeek))/(7*864e5));return n%2===0};
 const wLabel=w=>{const s=pISO(w);return dm(s)+" – "+dm(addD(s,6))};
-const wkOf=d=>toISO(sunday(d));
+const wkOf=d=>toISO(sunday(new Date(+d-ORG*36e5)));
 
 let _sc={k:"",v:null};
 function slotsOf(){const k=JSON.stringify([cfg.tasks,cfg.offset]);if(_sc.k!==k){const v=genSlots(cfg),m={};v.forEach(s=>m[s.key]=s);_sc={k,v,m}}return _sc}
@@ -304,7 +307,7 @@ function toast(m){const t=el("div",{class:"toast",text:m});document.body.append(
 const LS="shabatz_v1";
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({cfg,schedules,requests,homes,decisions}))}catch(e){}}
 function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||"null");if(o){cfg=normCfg(o.cfg);schedules=o.schedules||{};requests=(o.requests||[]).map(r=>Object.assign({uid:"local"},r));homes=o.homes||[];decisions=o.decisions||{}}}catch(e){}}
-function normCfg(c){const d=defaultCfg();if(!c)return d;const o=Object.assign(d,c);if(c.v!==d.v){o.v=d.v;o.refWeek=d.refWeek;o.dow=d.dow;o.firstWeek=d.firstWeek;o.weeks=d.weeks;o.tasks=d.tasks}o.tasks=(c.tasks&&c.tasks.length?c.tasks:d.tasks);o.people=(c.people&&c.people.length?c.people:d.people);return o}
+function normCfg(c){const d=defaultCfg();if(!c)return d;const o=Object.assign(d,c);if(c.v!==d.v){o.v=d.v;o.refWeek=d.refWeek;o.dow=d.dow;o.firstWeek=d.firstWeek;o.weeks=d.weeks;o.tasks=d.tasks;o.offset=d.offset}o.tasks=(c.v!==d.v)?d.tasks:(c.tasks&&c.tasks.length?c.tasks:d.tasks);o.people=(c.people&&c.people.length?c.people:d.people);return o}
 function dbw(path,obj){if(!db)return lsSave();Promise.resolve(db.doc(path).set(obj)).catch(()=>toast("אין הרשאת עריכה – רק המנהל יכול לשנות"))}
 function dbdel(path){if(!db)return lsSave();Promise.resolve(db.doc(path).delete()).catch(()=>toast("אין הרשאת עריכה"))}
 const saveCfg=()=>{if(db)dbw("config/main",JSON.parse(JSON.stringify(cfg)));else lsSave()};
@@ -372,7 +375,7 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
   if(isG(task)){const gs=cfg.tasks.filter(isG);gs.forEach(g=>done.add(g.id));
    const ts=[...new Set(v.filter(s=>s.d===dayIdx&&gs.some(g=>g.id===s.task)).map(s=>s.t))].sort((a,b)=>a-b);
    m.append(el("div",{class:"card"},el("h3",{text:"שמירות"}),el("div",{class:"rw hd"},el("span",{class:"rt"}),el("span",{class:"rc"},gs.map(g=>el("span",{class:"gh",text:g.name.replace("שמירה – ","")})))),
-    ts.map(tt=>el("div",{class:"rw"},el("span",{class:"rt",text:hh(tt%24)+"–"+hh((tt+gs[0].len)%24)}),el("span",{class:"rc"},gs.map(g=>{const s=v.find(x=>x.task===g.id&&x.t===tt);return s?cell(s,A,false):el("span",{class:"gh"})}))))));return}
+    ts.map(tt=>el("div",{class:"rw"},el("span",{class:"rt",text:hh((tt+ORG)%24)+"–"+hh((tt+ORG+gs[0].len)%24)}),el("span",{class:"rc"},gs.map(g=>{const s=v.find(x=>x.task===g.id&&x.t===tt);return s?cell(s,A,false):el("span",{class:"gh"})}))))));return}
   const ss=blk?v.filter(s=>s.task===task.id&&s.t<24*(dayIdx+1)&&s.e>24*dayIdx):v.filter(s=>s.d===dayIdx&&s.task===task.id);const ts=[...new Set(ss.map(s=>s.t))];
   if(blk&&!ts.length)return;
   m.append(el("div",{class:"card"},el("h3",{text:task.name}),ts.map(tt=>{const row=ss.filter(s=>s.t===tt);
@@ -381,11 +384,11 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
  hqCard(m);airCard(m,A)}
 function airCard(m,A){const out=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=24*dayIdx;
  for(let b=d0;b<d0+24;b+=3){const fr=act.filter(p=>{const bl=(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3);if(bl)return false;return !(A.ua[p.id]||[]).some(u=>b<u.e&&u.s<b+3)});out.push([b,fr])}
- m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:hh(b%24)+"–"+hh((b+3)%24)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))))}
+ m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:hh((b+ORG)%24)+"–"+hh((b+ORG+3)%24)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))))}
 function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq);if(!h.length)return;m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id)))))))}
 function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
-const blockLbl=s=>DSd(Math.floor(s.t/24))+" "+hh(s.t%24)+" ← "+(s.e>=168?"סוף השבוע":DSd(Math.floor(s.e/24))+" "+hh(s.e%24));
+const blockLbl=s=>DSd(Math.floor(s.t/24))+" "+hh((s.t+ORG)%24)+" ← "+(s.e>=168?"סוף השבוע":DSd(Math.floor(s.e/24))+" "+hh((s.e+ORG)%24));
 function auto(mode){const w=weekISO;const ex=(schedules[w]||{}).a||{};const ws=pISO(w),lv={};const ua=unavail(w);for(const p in ua)lv[p]=ua[p];
  const r=autoAssign(cfg,ex,lv,mode);schedules[w]={a:r.assign,updated:Date.now()};saveWeek(w);render();
  toast(r.gaps?("נשארו "+r.gaps+" משבצות ריקות – אין מספיק אנשים פנויים"):"השבוע שובץ במלואו")}
@@ -471,7 +474,7 @@ function vCal(m){if(!calPerson){try{calPerson=localStorage.getItem("shabatz_me")
  const sel=el("select",{onchange:e=>{calPerson=e.target.value;try{localStorage.setItem("shabatz_me",calPerson)}catch(x){}render()},value:calPerson},cfg.people.map(p=>el("option",{value:p.id,text:p.name})));
  const sm=slotsOf().m;let total=0,nights=0;const abr=!!(pById()[calPerson]||{}).abroad;const first=pISO(cfg.firstWeek),grid=[];
  for(let i=0;i<cfg.weeks;i++){const w=toISO(addD(first,7*i)),post=isPost(w),ws=pISO(w),a=(schedules[w]||{}).a||{},ua=unavail(w)[calPerson]||[];const by={};
-  for(const k in a)if(a[k]===calPerson&&sm[k]){const s=sm[k];total++;nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo);if(s.block){for(let d=Math.floor(s.t/24);d<=Math.floor((s.e-1)/24);d++)(by[d]=by[d]||[]).push(Object.assign({},s,{lbl:taskName(s.task)+(s.t>=24*d?" מ־"+p2(s.h):"")+(s.e<24*(d+1)?" עד "+p2(s.e%24):"")}))}else(by[s.d]=by[s.d]||[]).push(s)}
+  for(const k in a)if(a[k]===calPerson&&sm[k]){const s=sm[k];total++;nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo);if(s.block){for(let d=Math.floor(s.t/24);d<=Math.floor((s.e-1)/24);d++)(by[d]=by[d]||[]).push(Object.assign({},s,{lbl:taskName(s.task)+(s.t>=24*d?" מ־"+p2(s.h):"")+(s.e<24*(d+1)?" עד "+p2((s.e+ORG)%24):"")}))}else(by[s.d]=by[s.d]||[]).push(s)}
   const cells=[];for(let d=0;d<7;d++){const day=addD(ws,d),ss=(by[d]||[]).sort((x,y)=>x.t-y.t),off=ua.some(u=>u.s<24*(d+1)&&24*d<u.e);
       cells.push(el("div",{class:"cc"+(post?"":" home")+(ss.length?" on":"")},el("div",{class:"cd"},DSd(d)+" "+dm(day)),
     abr?el("div",{class:"mut",text:"🌍 בחו״ל"}):!post?el("div",{class:"mut",text:"🏠 בבית"}):ss.map(s=>el("div",{class:"cs"+(nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo)>0?" nt":""),text:s.lbl||(taskName(s.task).replace("שמירה – עמדה ","שמירה ")+" "+p2(s.h)+"–"+p2((s.h+s.e-s.t)%24))})),
@@ -485,7 +488,7 @@ function back(m){m.append(el("button",{class:"b s",style:"margin:4px 0",text:"ח
 
 /* ---------- AI agent ---------- */
 let chat=[],asking=false;
-function absDate(w,tt){const ws=pISO(w);return new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+Math.floor(tt/24),tt%24)}
+function absDate(w,tt){const ws=pISO(w);return new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+Math.floor(tt/24),tt%24+ORG)}
 const fdm=d=>DS[d.getDay()]+" "+toISO(d)+" "+p2(d.getHours())+":"+p2(d.getMinutes());
 function findPeople(q){q=String(q||"").trim();const ps=cfg.people;let r=ps.filter(p=>p.name===q);if(!r.length)r=ps.filter(p=>p.name.includes(q)||q.includes(p.name));if(!r.length){const parts=q.split(/\s+/);r=ps.filter(p=>parts.every(x=>p.name.includes(x)))}return r}
 function allAssign(){const m=slotsOf().m,out=[];for(const w in schedules){const a=(schedules[w]||{}).a||{};for(const k in a)if(m[k])out.push({w,s:m[k],pid:a[k]})}return out}
@@ -589,7 +592,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
    el("label",{class:"f"},"שעת תחילת משמרת ראשונה",num(cfg.offset,0,23,n=>cfg.offset=n))),
   el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"תחילת לילה",num(cfg.nightFrom,0,23,n=>cfg.nightFrom=n)),el("label",{class:"f"},"סוף לילה",num(cfg.nightTo,0,12,n=>cfg.nightTo=n))),
   el("div",{class:"mut",style:"margin-top:6px",text:"שבועות עם הפרש זוגי מהשבוע הזה הם שבועות בעמדות, האחרים שבועות בבית."})));
- cfg.tasks.forEach(t=>{if(t.type==="block"){const ho=t.blocks[1]||84;m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"mut",text:"אותם חיילים 24 שעות ביממה, עד החילוף. בשבוע יש שני צוותים."}),el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"יום חילוף",el("select",{onchange:e=>{t.blocks=[0,24*+e.target.value+(ho%24)];saveCfg();render()},value:String(Math.floor(ho/24))},DN.map((_,i)=>el("option",{value:String(i),text:DNd(i)})))),el("label",{class:"f"},"שעת חילוף",num(ho%24,0,23,n=>{t.blocks=[0,24*Math.floor((t.blocks[1]||84)/24)+n]})),el("label",{class:"f"},"חיילים בצוות",num(t.count,1,12,n=>t.count=n)))));return}const len=el("select",{onchange:e=>{t.len=+e.target.value;saveCfg();render()},value:String(t.len)},[1,2,3,4,6,8,12,24].map(x=>el("option",{value:String(x),text:x+" ש׳"})));
+ cfg.tasks.forEach(t=>{if(t.type==="block"){m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"mut",text:t.id==="nat"?"אותם חיילים 24 שעות ביממה, עד החילוף. 3 צוותים בשבוע: חמישי 12:00 עד מוצ״ש, מוצ״ש עד סוף שני, שלישי עד חמישי 12:00.":"משימה קבועה לפי ימים"}),t.id==="nat"&&el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"חיילים בצוות",num(t.count,1,12,n=>t.count=n)))));return}const len=el("select",{onchange:e=>{t.len=+e.target.value;saveCfg();render()},value:String(t.len)},[1,2,3,4,6,8,12,24].map(x=>el("option",{value:String(x),text:x+" ש׳"})));
   m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"row"},el("label",{class:"f"},"אורך משמרת",len),el("label",{class:"f"},"מנוחה אחרי (ש׳)",num(t.rest,0,48,n=>t.rest=n)),el("label",{class:"f"},t.label+" (כמות)",num(t.count,0,12,n=>{t.count=n}))),
    el("div",{class:"mut",style:"margin-top:4px",text:t.lead?("בנוסף: "+t.lead.label+" אחד"):""})))});
  m.append(el("div",{class:"card"},el("button",{class:"b d",text:"אפס הגדרות וכוח אדם לברירת מחדל",onclick:ev=>{if(ev.target.dataset.s!=="1"){ev.target.dataset.s="1";ev.target.textContent="לחץ שוב לאישור";return}cfg=defaultCfg();saveCfg();render()}})))}
