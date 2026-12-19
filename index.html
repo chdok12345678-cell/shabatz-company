@@ -119,15 +119,16 @@ function defaultCfg(){
       {id:"hamal",name:"חמל",len:8,rest:8,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
-      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,60,108],len:60,rest:8,lead:null,count:6,label:"לוחם"},
-      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[60],end:156,len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
+      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,60,108],counts:[6,5,5],len:60,rest:8,lead:null,count:6,label:"לוחם"},
+      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[60],end:168,len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
 }
-function taskPositions(t){
+function taskPositions(t,k){
   const a=[]; if(t.lead) a.push({label:t.lead.label,need:t.lead.need});
-  for(let i=0;i<t.count;i++) a.push({label:t.label,need:null,pref:(t.id==="patrol"&&i===0)?"psq":null});
+  const n=(t.counts&&k!==undefined&&t.counts[k]!==undefined)?t.counts[k]:t.count;
+  for(let i=0;i<n;i++) a.push({label:t.label,need:null,pref:(t.id==="patrol"&&i===0)?"psq":null});
   return a;
 }
 function genSlots(cfg){
@@ -136,7 +137,7 @@ function genSlots(cfg){
     if(task.type==="block"){
       const bl=task.blocks||[0];
       bl.forEach((t,k)=>{ const e=k+1<bl.length?bl[k+1]:(task.end||168);
-        taskPositions(task).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:task.rest,d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
+        taskPositions(task,k).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:task.rest,d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
       });
       return;
     }
@@ -370,7 +371,7 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
  m.append();
  const done=new Set();
  const rank=x=>x.id==="patrol"?0:(!x.lead&&x.count===1&&x.type!=="block")?1:x.id==="hamal"?2:x.type==="block"?4:3;
- cfg.tasks.slice().sort((a,b)=>rank(a)-rank(b)).forEach(task=>{if(done.has(task.id))return;const blk=task.type==="block";
+ cfg.tasks.slice().sort((a,b)=>rank(a)-rank(b)).forEach(task=>{if(done.has(task.id)||task.id==="natcmd")return;const blk=task.type==="block";
   const isG=x=>!x.lead&&x.count===1&&x.type!=="block";
   if(isG(task)){const gs=cfg.tasks.filter(isG);gs.forEach(g=>done.add(g.id));
    const ts=[...new Set(v.filter(s=>s.d===dayIdx&&gs.some(g=>g.id===s.task)).map(s=>s.t))].sort((a,b)=>a-b);
@@ -379,7 +380,7 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
   const ss=blk?v.filter(s=>s.task===task.id&&s.t<24*(dayIdx+1)&&s.e>24*dayIdx):v.filter(s=>s.d===dayIdx&&s.task===task.id);const ts=[...new Set(ss.map(s=>s.t))];
   if(blk&&!ts.length)return;
   m.append(el("div",{class:"card"},el("h3",{text:task.name}),ts.map(tt=>{const row=ss.filter(s=>s.t===tt);
-   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))))}),
+   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},[...(task.id==="nat"?v.filter(x=>x.task==="natcmd"&&x.t<=row[0].t&&row[0].t<x.e).map(x=>cell(x,A,true)):[]),...row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))]))}),
    blk&&el("div",{class:"mut",text:ss.map(s=>s).length?blockLbl(ss[0])+(new Set(ss.map(s=>s.t)).size>1?" · "+blockLbl(ss.find(s=>s.t!==ss[0].t)):""):""})))});
  hqCard(m);airCard(m,A)}
 function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=24*dayIdx;
