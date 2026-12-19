@@ -114,12 +114,12 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:5, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:12, nightFrom:22, nightTo:6,
+    v:6, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:12, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:8,rest:8,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
-      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,60,108],counts:[6,5,5],len:60,rest:8,lead:null,count:6,label:"לוחם"},
+      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,60,108],counts:[6,5,5],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
       {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[60],end:168,len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
@@ -137,7 +137,7 @@ function genSlots(cfg){
     if(task.type==="block"){
       const bl=task.blocks||[0];
       bl.forEach((t,k)=>{ const e=k+1<bl.length?bl[k+1]:(task.end||168);
-        taskPositions(task,k).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:task.rest,d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
+        taskPositions(task,k).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:(task.stagger?3*Math.floor(i/2):task.rest),d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
       });
       return;
     }
