@@ -333,7 +333,7 @@ function check(pid,s,mine,ua){const w=[];const p=pById()[pid];
  if(!p){return [{k:"bad",m:"אדם שנמחק מהרשימה"}]}
  if(!p.active)w.push({k:"bad",m:"מסומן כלא פעיל"});
  if(p.abroad)w.push({k:"bad",m:"בחו״ל כל הסבב"});
- {const k=cfg.tasks.find(q=>q.id===s.task)||{};if((p.tags||[]).includes("guardonly")&&!(!k.lead&&k.count===1&&k.type!=="block"))w.push({k:"role",m:"מסומן: רק שמירות"})}
+ {const k=cfg.tasks.find(q=>q.id===s.task)||{};if(isEd&&(p.tags||[]).includes("guardonly")&&!(!k.lead&&k.count===1&&k.type!=="block"))w.push({k:"role",m:"מסומן: רק שמירות"})}
  if(s.pos.need&&!p.tags.includes(s.pos.need))w.push({k:"role",m:"לא התפקיד שלו – נדרש "+s.pos.label});
  (ua[pid]||[]).forEach(u=>{if(s.t<u.e&&u.s<s.e)w.push({k:"home",m:"מוגדר בבית: "+u.label})});
  for(const o of mine){if(o.key===s.key)continue;
