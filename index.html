@@ -107,7 +107,7 @@ body{font-size:16px}
  <nav id="nav"></nav>
  <main id="main"></main>
 </div>
-
+<button id="fab" aria-label="שאל את העוזר" title="שאל את העוזר">🤖</button>
 <div id="layer"></div>
 <script>
 const ORG=12;
@@ -532,8 +532,33 @@ function whoIsOn(date,time){const d=new Date(date+"T"+(time||"12:00"));if(isNaN(
  slotsOf().v.forEach(s=>{if(s.t<=t&&t<s.e){const pid=a[s.key];(out[taskName(s.task)]=out[taskName(s.task)]||[]).push(s.pos.label+": "+(pid?nm(pid):"(לא שובץ)"))}});return{at:fdm(d),status:"שבוע בעמדות",tasks:out}}
 function overview(){const now=new Date(),weeks=[];for(let i=0;i<cfg.weeks;i++){const w=toISO(addD(pISO(cfg.firstWeek),7*i));weeks.push(wLabel(w)+": "+(isPost(w)?"בעמדות":"בבית")+((schedules[w]&&Object.keys(schedules[w].a||{}).length)?" (יש שיבוץ)":" (אין עדיין שיבוץ)"))}
  return{now:fdm(now),weekStartsOn:DN[cfg.dow],weeks,tasks:cfg.tasks.map(t=>t.type==="block"?t.name+": "+t.count+" חיילים קבועים 24 שעות, חילוף "+blockLbl({t:0,e:t.blocks[1]})+" ואז צוות שני":t.name+": משמרת "+t.len+" ש׳, "+((t.lead?1:0)+t.count)+" חיילים"),abroad:cfg.people.filter(p=>p.abroad).map(p=>p.name),nightDefinition:"לילה = משמרת שנוגעת בין "+hh(cfg.nightFrom)+" ל־"+hh(cfg.nightTo)}}
-const SUG=["מתי המשמרת הבאה שלי?","כמה פעמים שמרתי בסך הכול?","כמה לילות יש לי?","מתי אני בבית?"];
+const SUG=["מתי השמירה הבאה שלי?","מתי הנת״מ שלי?","כמה לילות יש לי?","מי במשימות עכשיו?"];
+/* ---------- local rule-based helper (no AI, site data only) ---------- */
+const NRM=s=>String(s||"").replace(/[״"'׳`]/g,"").replace(/[^\u0590-\u05FFa-zA-Z0-9\s:.\/-]/g," ").replace(/\s+/g," ").trim();
+const lev1=(a,b)=>{if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;if(a.length===b.length)return a.slice(i+1)===b.slice(i+1);if(a.length>b.length)return a.slice(i+1)===b.slice(i);return a.slice(i)===b.slice(i+1)};
+function lFind(q){const vs=new Set();NRM(q).split(" ").forEach(w=>{if(!w)return;vs.add(w);if(w.length>3&&"בלהשמוכ".includes(w[0]))vs.add(w.slice(1))});
+ const sc=cfg.people.map(p=>{const toks=NRM(p.name).split(" ").filter(x=>x.length>=3);if(p.short&&NRM(p.short).length>=2)toks.push(NRM(p.short));let n=0;toks.forEach(t=>{if([...vs].some(v=>v===t||(t.length>=5&&lev1(v,t))))n++});return{p,n}}).filter(x=>x.n>0);
+ if(!sc.length)return[];const mx=Math.max(...sc.map(x=>x.n));return sc.filter(x=>x.n===mx).map(x=>x.p)}
+function lRange(a,b){const d1=DS[a.getDay()]+" "+dm(a)+" "+hh(a.getHours());if(a.toDateString()===b.toDateString())return DS[a.getDay()]+" "+dm(a)+", "+hh(a.getHours())+"–"+hh(b.getHours());return d1+" עד "+DS[b.getDay()]+" "+dm(b)+" "+hh(b.getHours())}
+function lList(p){const now=new Date(),all=allAssign();return all.filter(x=>x.pid===p.id).map(x=>({x,st:absDate(x.w,x.s.t),en:absDate(x.w,x.s.e)})).sort((a,b)=>a.st-b.st).map(o=>{const t=taskName(o.x.s.task);const kind=/נת״מ/.test(t)?"nat":/חמל/.test(t)?"hamal":isGd(cfg.tasks.find(k=>k.id===o.x.s.task)||{})?"guard":"other";const mates=all.filter(y=>y.w===o.x.w&&y.s.task===o.x.s.task&&y.s.t===o.x.s.t&&y.pid!==p.id).map(y=>nm(y.pid));
+  return{kind,st:o.st,en:o.en,label:(kind==="guard"?t.replace("שמירה – ",""):kind==="nat"?(o.x.s.task==="natcmd"?"מפקד נת״מ 105":"נת״מ 105"):(o.x.s.pos.label||t)),role:o.x.s.pos.label,mates,past:o.en<now,h:o.x.s.e-o.x.s.t,n:nightCount(o.x.s.t,o.x.s.e,cfg.nightFrom,cfg.nightTo)}})}
+function localAnswer(q,me){const t=NRM(q);const kind=/נתם|105/.test(t)?"nat":/חמל|רץ חמל/.test(t)?"hamal":/שמיר|שמר|עמדה|שומר/.test(t)?"guard":null;const KN={nat:"נת״מ",hamal:"חמל",guard:"שמירה"};
+ if(/(^| )מי /.test(t)&&/עכשיו|כרגע|עכשו|בשעה|היום|מחר/.test(t)&&!lFind(q).length){const d=new Date();if(/מחר/.test(t))d.setDate(d.getDate()+1);const w=wkOf(d);if(d<pISO(cfg.firstWeek))return"המחזור מתחיל ב־"+dm(pISO(cfg.firstWeek))+", עד אז אין שיבוץ.";const r=whoIsOn(toISO(d),p2(d.getHours())+":00");if(r.status==="שבוע בבית")return"השבוע ("+wLabel(w)+") המחלקה בבית, אין משימות.";const ks=Object.keys(r.tasks||{});if(!ks.length)return"אין שיבוץ לשעה הזאת.";return"בשעה "+hh(d.getHours())+" ("+DS[d.getDay()]+" "+dm(d)+"):\n"+ks.map(k=>"• "+k+": "+r.tasks[k].join(", ")).join("\n")}
+ if(/בית/.test(t)&&/מתי|שבוע/.test(t)&&!/אני|שלי/.test(t)&&!lFind(q).length){const o=overview();return"מחזור המחלקה:\n"+o.weeks.map(x=>"• "+x).join("\n")}
+ let ps=lFind(q);const self=/(^| )(אני|שלי|לי|עליי|אותי)( |$)/.test(t);
+ if(!ps.length||(self&&ps.length>1)){if(me&&(self||(!ps.length&&!/של |האם /.test(t))))ps=[me];else return"לא מצאתי חייל בשם הזה. כתוב את השם כפי שהוא ברשימה, או כתוב \"שלי\" כדי לשאול על עצמך."}
+ if(ps.length>1)return"כמה חיילים מתאימים: "+ps.map(p=>p.name).join(", ")+". כתוב שם מלא יותר.";
+ const p=ps[0];if(p.abroad)return p.name+" בחו״ל כל הסבב, לא משובץ.";if(p.hq)return p.name+" בחפ״ק 24/7, לא משובץ במשמרות.";
+ const all=lList(p);const L=kind?all.filter(x=>x.kind===kind):all;const up=L.filter(x=>!x.past);const sh=x=>x.label+(x.kind==="guard"?"":(x.role&&x.role!==x.label?" ("+x.role+")":""))+" · "+lRange(x.st,x.en);
+ if(/כמה/.test(t)){const src=kind?L:all;const h=src.reduce((a,x)=>a+x.h,0),n=src.reduce((a,x)=>a+x.n,0);const what=kind?KN[kind]:"משמרות";return p.name+": "+src.length+" "+(kind?("משמרות "+KN[kind]):"משמרות")+" שובצו, "+h+" שעות, "+n+" לילות (בכל השבועות שיש להם שיבוץ)."}
+ if(/בית/.test(t)&&/מתי/.test(t)){const o=overview();return"מחזור המחלקה:\n"+o.weeks.map(x=>"• "+x).join("\n")}
+ if(/נתם|105/.test(t)&&!/מתי/.test(t)){if(!L.length)return p.name+" לא משובץ בנת״מ 105 באף שבוע בשיבוץ הקיים.";return p.name+" בנת״מ 105:\n"+L.map(x=>"• "+sh(x)).join("\n")}
+ if(true){if(!up.length)return p.name+": אין "+(kind?"משמרת "+KN[kind]+" ":"משמרת ")+"עתידית משובצת בשיבוץ הקיים."+(L.length?"":" ")+"";
+  const nx=up[0];const diff=Math.round((nx.st-new Date())/36e5);const ex=up.slice(1,/הבאה|הבא/.test(t)?3:6);
+  return p.name+(kind?" – "+KN[kind]+" הבאה:\n":" – המשמרת הבאה:\n")+"• "+sh(nx)+(diff>0?" (בעוד "+(diff>=48?Math.round(diff/24)+" ימים":diff+" שעות")+")":"")+(nx.mates.length?"\n  איתו: "+nx.mates.join(", "):"")+(ex.length?"\nאחר כך:\n"+ex.map(x=>"• "+sh(x)).join("\n"):"")}}
+
 async function ask(q,me){if(asking||!q.trim())return;asking=true;chat.push({r:"user",c:q});const ans={r:"ai",c:"חושב…"};chat.push(ans);render();
+ if(typeof claude==="undefined"){try{ans.c=localAnswer(q,me)||"לא מצאתי תשובה באתר."}catch(e){ans.c="לא הצלחתי לענות על זה. נסה לנסח אחרת."}asking=false;return render()}
  try{const sample=await claude.use("sample");if(!sample){ans.c="העוזר לא זמין כרגע.";asking=false;return render()}
   const hist=chat.slice(0,-1).slice(-8).map(x=>({role:x.r==="user"?"user":"assistant",content:x.c}));
   const sys="אתה עוזר שבצ״ק של פלוגה. עונה בעברית, קצר וברור, על שאלות לגבי השיבוץ בלבד. השתמש בכלים כדי לקבל נתונים אמיתיים ואל תנחש. אם אין מידע, אמור זאת. אל תמציא משמרות. מי ששואל הוא: "+me.name+". כשהוא אומר \"אני\" או \"שלי\" הכוונה אליו. תאריך ושעה עכשיו: "+fdm(new Date())+".\n\nשאלה: ";
@@ -628,7 +653,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
  m.append(el("div",{class:"card"},el("button",{class:"b d",text:"אפס הגדרות וכוח אדם לברירת מחדל",onclick:ev=>{if(ev.target.dataset.s!=="1"){ev.target.dataset.s="1";ev.target.textContent="לחץ שוב לאישור";return}cfg=defaultCfg();saveCfg();render()}})))}
 
 /* ---------- boot ---------- */
-
+document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
 const UNITS=[["u3","מחלקה 3"],["u1","מחלקה 1"]];let UNIT="u3";try{UNIT=localStorage.getItem("shabatz_unit")||"u3"}catch(e){}if(!UNITS.some(x=>x[0]===UNIT))UNIT="u3";
 const UP=p=>UNIT==="u3"?p:"units/"+UNIT+"/"+p;
