@@ -406,13 +406,13 @@ function notes(w,A){const items=[],{v}=slotsOf(),post=isPost(w);
 function picker(s){const w=weekISO,A=analyze(w),cur=A.a[s.key],sts=stats([w]);const L=$("#layer");
  const close=()=>L.replaceChildren();
  const set=pid=>{const x=schedules[w]||{a:{}};const a=Object.assign({},x.a);if(pid)a[s.key]=pid;else delete a[s.key];schedules[w]={a,updated:Date.now()};saveWeek(w);close();render()};
- const rows=cfg.people.filter(p=>(p.active&&!p.abroad&&!p.hq)||p.id===cur).map(p=>{const mine=(A.per[p.id]||[]).filter(o=>o.key!==s.key);const c=check(p.id,s,mine,A.ua);return {p,c,h:sts[p.id].hours-(cur===p.id?s.e-s.t:0),n:sts[p.id].nights}})
+ const rows=cfg.people.filter(p=>(p.active&&!p.abroad&&!p.hq)||p.id===cur).map(p=>{const mine=(A.per[p.id]||[]).filter(o=>o.key!==s.key);const c=check(p.id,s,mine,A.ua);const gl=mine.filter(o=>{const t=cfg.tasks.find(x=>x.id===o.task);return t&&!t.lead&&t.count===1&&t.type!=="block"&&o.e<=s.t}).sort((x,y)=>y.e-x.e)[0];return {p,c,h:sts[p.id].hours-(cur===p.id?s.e-s.t:0),n:sts[p.id].nights,g:gl?("שמירה אחרונה: לפני "+(s.t-gl.e)+" ש׳ · "+taskName(gl.task).replace("שמירה – ","")):"לא שמר לפני כן השבוע"}})
   .sort((a,b)=>(a.c.some(x=>x.k!=="role")-b.c.some(x=>x.k!=="role"))||(a.c.length-b.c.length)||(a.h-b.h));
  L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
   el("div",{class:"row"},el("b",{text:taskName(s.task)+" · "+(s.block?blockLbl(s):DSd(s.d)+" "+hh(s.h)+"–"+hh(s.h+(s.e-s.t)))+" · "+s.pos.label}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
   cur&&el("div",{class:"row",style:"margin:6px 0"},el("span",{text:"משובץ: "+nm(cur)}),el("button",{class:"b d s",text:"הסר שיבוץ",onclick:()=>set(null)})),
   el("div",{class:"mut",text:"מסודר לפי התאמה: בלי אזהרות, ואז לפי פחות שעות השבוע"}),
-  rows.map(r=>el("button",{class:"pr",onclick:()=>set(r.p.id)},el("span",{class:"sp"},el("div",{text:em(r.p)+" "+r.p.name+(r.p.id===cur?" ✓":"")}),el("div",{class:"mut",text:r.p.role||""}),r.c.map(c=>el("div",{class:"wm"+(c.k==="role"?" w":""),text:c.m}))),el("span",{class:"bd",text:r.h+" ש׳"}),el("span",{class:"bd",text:"🌙 "+r.n}))))))}
+  rows.map(r=>el("button",{class:"pr",onclick:()=>set(r.p.id)},el("span",{class:"sp"},el("div",{text:em(r.p)+" "+r.p.name+(r.p.id===cur?" ✓":"")}),el("div",{class:"mut",text:r.p.role||""}),el("div",{class:"mut",text:r.g}),r.c.map(c=>el("div",{class:"wm"+(c.k==="role"?" w":""),text:c.m}))),el("span",{class:"bd",text:r.h+" ש׳"}),el("span",{class:"bd",text:"🌙 "+r.n}))))))}
 
 function vHome(m){back(m);if(!homeAt)homeAt=dtl(new Date());
  const at=new Date(homeAt),w=wkOf(at),post=isPost(w),ws=pISO(w);const list=[];
