@@ -113,13 +113,13 @@ body{font-size:16px}
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:3, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:6, nightFrom:22, nightTo:6,
+    v:4, waNumber:"", dow:4, firstWeek:"2026-12-24", weeks:6, refWeek:"2026-12-31", offset:6, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:8,rest:8,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,84],len:84,rest:8,lead:null,count:6,label:"לוחם"},
-      {id:"patrol",name:"סיור",len:8,rest:8,lead:{label:"מפקד סיור",need:"cmd"},count:2,label:"לוחם"}
+      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[72],len:96,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
@@ -163,6 +163,7 @@ function onLeave(leaves,s,e){ return leaves.some(l=>s<l.e&&l.s<e); }
 function autoOnce(cfg,existing,leavesBy,mode,noise){
   const slots=genSlots(cfg), byKey={}; slots.forEach(s=>byKey[s.key]=s);
   const people=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);
+  const hasPatrol=cfg.tasks.some(t=>t.id==="patrol");
   const catOf={}; cfg.tasks.forEach(t=>{catOf[t.id]=(!t.lead&&t.count===1&&t.type!=="block")?"guard":t.id});
   const st={}; people.forEach(p=>st[p.id]={ivs:[],hours:0,nights:0,cnt:{}});
   const assign={};
@@ -174,6 +175,7 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
     let best=null,bs=1e9; const nc=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo),night=nc>0;
     for(const p of people){
       if(s.pos.need&&!p.tags.includes(s.pos.need)) continue;
+      if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("hamal")||p.tags.includes("natcmd"))) continue;
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       const cat=catOf[s.task];
@@ -181,9 +183,8 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       let prev=null; st[p.id].ivs.forEach(v=>{if(v.e<=s.t&&(!prev||v.e>prev.e))prev=v});
       if(prev&&prev.cat===cat) sc+=60;
       if(s.pos.pref){ if(p.tags.includes(s.pos.pref)) sc-=500; }
-      else if(p.tags.includes("psq")&&s.task==="patrol") sc+=80;
-      if(p.tags.includes("psq")&&s.task!=="patrol") sc+=150;
-      if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("hamal"))) sc+=400;
+      else if(hasPatrol&&p.tags.includes("psq")&&s.task==="patrol") sc+=80;
+      if(hasPatrol&&p.tags.includes("psq")&&s.task!=="patrol") sc+=150;
       if(noise) sc+=Math.random()*noise;
       const last=st[p.id].ivs.reduce((m,v)=>Math.max(m,v.e),-99); sc-=Math.min(s.t-last,48)*0.01;
       if(sc<bs){bs=sc;best=p;}
@@ -197,14 +198,15 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
 function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   const P={};people.forEach(p=>P[p.id]=p);
   const tg=(p,x)=>p.tags.includes(x);
-  const special=p=>tg(p,"cmd")||tg(p,"hamal")||tg(p,"psq");
+  const hasPatrol=cfg.tasks.some(t=>t.id==="patrol");
+  const special=p=>tg(p,"cmd")||tg(p,"hamal")||tg(p,"natcmd")||(hasPatrol&&tg(p,"psq"));
   const info=k=>{const s=byKey[k];return {key:k,s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task],h:s.e-s.t,n:nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo),task:s.task}};
   const mine={};people.forEach(p=>mine[p.id]=[]);
   for(const k in assign){if(mine[assign[k]]&&byKey[k])mine[assign[k]].push(info(k))}
   const cats=[...new Set(Object.values(catOf))];
-  let TH=0,TN=0;for(const id in mine)mine[id].forEach(v=>{TH+=v.h;TN+=v.n});
-  const mh=TH/people.length,mn=TN/people.length;
   const reg=people.filter(p=>!special(p));
+  let TH=0,TN=0;reg.forEach(p=>mine[p.id].forEach(v=>{TH+=v.h;TN+=v.n}));
+  const mh=reg.length?TH/reg.length:0,mn=reg.length?TN/reg.length:0;
   const mc={};cats.forEach(c=>{let t=0;reg.forEach(p=>mine[p.id].forEach(v=>{if(v.cat===c)t++}));mc[c]=reg.length?t/reg.length:0});
   let gT=0;cats.forEach(c=>{if(c!=="nat")gT+=mc[c]});const sh={};cats.forEach(c=>sh[c]=c==="nat"||!gT?0:mc[c]/gT);
   const WH=3,WN=160,WC=40,WA=40;
@@ -369,10 +371,14 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
    m.append(el("div",{class:"card"},el("h3",{text:"שמירות"}),el("div",{class:"rw hd"},el("span",{class:"rt"}),el("span",{class:"rc"},gs.map(g=>el("span",{class:"gh",text:g.name.replace("שמירה – ","")})))),
     ts.map(tt=>el("div",{class:"rw"},el("span",{class:"rt",text:hh(tt%24)+"–"+hh((tt+gs[0].len)%24)}),el("span",{class:"rc"},gs.map(g=>{const s=v.find(x=>x.task===g.id&&x.t===tt);return s?cell(s,A,false):el("span",{class:"gh"})}))))));return}
   const ss=blk?v.filter(s=>s.task===task.id&&s.t<24*(dayIdx+1)&&s.e>24*dayIdx):v.filter(s=>s.d===dayIdx&&s.task===task.id);const ts=[...new Set(ss.map(s=>s.t))];
+  if(blk&&!ts.length)return;
   m.append(el("div",{class:"card"},el("h3",{text:task.name}),ts.map(tt=>{const row=ss.filter(s=>s.t===tt);
-   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?("צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))))}),
+   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))))}),
    blk&&el("div",{class:"mut",text:ss.map(s=>s).length?blockLbl(ss[0])+(new Set(ss.map(s=>s.t)).size>1?" · "+blockLbl(ss.find(s=>s.t!==ss[0].t)):""):""})))});
- hqCard(m)}
+ hqCard(m);airCard(m,A)}
+function airCard(m,A){const out=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=24*dayIdx;
+ for(let b=d0;b<d0+24;b+=3){const fr=act.filter(p=>{const bl=(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3);if(bl)return false;return !(A.ua[p.id]||[]).some(u=>b<u.e&&u.s<b+3)});out.push([b,fr])}
+ m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:hh(b%24)+"–"+hh((b+3)%24)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))))}
 function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq);if(!h.length)return;m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id)))))))}
 function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
@@ -569,7 +575,7 @@ function vPpl(m){back(m);
  m.append(el("div",{class:"mut",text:"חמליסט – רשאי לאייש חמליסט. מפקד סיור – רשאי לפקד על סיור. האימוג׳י נקבע לפי התפקיד שכתבת."}),el("button",{class:"b p s",style:"margin:6px 0",text:"＋ הוסף אדם",onclick:()=>{cfg.people.push({id:"p"+Date.now(),name:"חדש",role:"",tags:[],active:true});saveCfg();render()}}));
  cfg.people.forEach(p=>{const tg=(k,l)=>el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.tags.includes(k),onchange:e=>{p.tags=e.target.checked?[...new Set([...p.tags,k])]:p.tags.filter(x=>x!==k);later(saveCfg)}})," "+l);
   m.append(el("div",{class:"card"},el("div",{class:"pp"},el("input",{type:"text",value:p.name,oninput:e=>{p.name=e.target.value;later(saveCfg)}}),el("input",{type:"text",value:p.role,placeholder:"תפקיד",oninput:e=>{p.role=e.target.value;later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.short||"",placeholder:"שם בשבצ״ק (קצר)",oninput:e=>{p.short=e.target.value.trim();later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.emoji||"",placeholder:"אימוג׳י אישי (אופציונלי)",oninput:e=>{p.emoji=e.target.value.trim();later(saveCfg)}})),
-   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
+   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),tg("natcmd","מפקד נת״מ"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
 
 const nameIn=t=>el("input",{type:"text",value:t.name,style:"font-weight:700;width:100%;margin-bottom:6px",oninput:e=>{t.name=e.target.value;later(saveCfg)}});
 function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההגדרות זמינות למי שיש לו הרשאת עריכה."}));return}
