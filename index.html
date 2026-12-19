@@ -180,6 +180,7 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       if(s.pos.need&&!p.tags.includes(s.pos.need)) continue;
       if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("natcmd"))) continue;
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
+      if(p.tags.includes("guardonly")&&catOf[s.task]!=="guard") continue;
       if(s.block&&!s.pos.need&&st[p.id].cnt[catOf[s.task]]) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       const cat=catOf[s.task];
@@ -226,7 +227,7 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   const movable=Object.keys(fresh).filter(k=>assign[k]&&byKey[k]&&!byKey[k].pos.need&&!byKey[k].pos.pref);
   const J0=()=>people.reduce((t,p)=>t+f(p,mine[p.id]),0);
   if(movable.length<2) return J0();
-  const allowed=(p,k)=>{const s=byKey[k];if(special(p))return false;if(onLeave(leavesBy[p.id]||[],s.t,s.e))return false;return true};
+  const allowed=(p,k)=>{const s=byKey[k];if(special(p))return false;if(tg(p,"guardonly")&&catOf[s.task]!=="guard")return false;if(onLeave(leavesBy[p.id]||[],s.t,s.e))return false;return true};
   let seed=(Date.now()%100000)+7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
   const cur={};people.forEach(p=>cur[p.id]=f(p,mine[p.id]));
   const rem=(arr,k)=>arr.filter(v=>v.key!==k);
@@ -332,6 +333,7 @@ function check(pid,s,mine,ua){const w=[];const p=pById()[pid];
  if(!p){return [{k:"bad",m:"אדם שנמחק מהרשימה"}]}
  if(!p.active)w.push({k:"bad",m:"מסומן כלא פעיל"});
  if(p.abroad)w.push({k:"bad",m:"בחו״ל כל הסבב"});
+ {const k=cfg.tasks.find(q=>q.id===s.task)||{};if((p.tags||[]).includes("guardonly")&&!(!k.lead&&k.count===1&&k.type!=="block"))w.push({k:"role",m:"מסומן: רק שמירות"})}
  if(s.pos.need&&!p.tags.includes(s.pos.need))w.push({k:"role",m:"לא התפקיד שלו – נדרש "+s.pos.label});
  (ua[pid]||[]).forEach(u=>{if(s.t<u.e&&u.s<s.e)w.push({k:"home",m:"מוגדר בבית: "+u.label})});
  for(const o of mine){if(o.key===s.key)continue;
@@ -609,7 +611,7 @@ function vPpl(m){back(m);
  m.append(el("div",{class:"mut",text:"חמליסט – רשאי לאייש חמליסט. מפקד סיור – רשאי לפקד על סיור. האימוג׳י נקבע לפי התפקיד שכתבת."}),el("button",{class:"b p s",style:"margin:6px 0",text:"＋ הוסף אדם",onclick:()=>{cfg.people.push({id:"p"+Date.now(),name:"חדש",role:"",tags:[],active:true});saveCfg();render()}}));
  cfg.people.forEach(p=>{const tg=(k,l)=>el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.tags.includes(k),onchange:e=>{p.tags=e.target.checked?[...new Set([...p.tags,k])]:p.tags.filter(x=>x!==k);later(saveCfg)}})," "+l);
   m.append(el("div",{class:"card"},el("div",{class:"pp"},el("input",{type:"text",value:p.name,oninput:e=>{p.name=e.target.value;later(saveCfg)}}),el("input",{type:"text",value:p.role,placeholder:"תפקיד",oninput:e=>{p.role=e.target.value;later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.short||"",placeholder:"שם בשבצ״ק (קצר)",oninput:e=>{p.short=e.target.value.trim();later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.emoji||"",placeholder:"אימוג׳י אישי (אופציונלי)",oninput:e=>{p.emoji=e.target.value.trim();later(saveCfg)}})),
-   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),tg("natcmd","מפקד נת״מ"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
+   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),tg("natcmd","מפקד נת״מ"),tg("guardonly","רק שמירות"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
 
 const nameIn=t=>el("input",{type:"text",value:t.name,style:"font-weight:700;width:100%;margin-bottom:6px",oninput:e=>{t.name=e.target.value;later(saveCfg)}});
 function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההגדרות זמינות למי שיש לו הרשאת עריכה."}));return}
