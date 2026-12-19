@@ -382,9 +382,17 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf();
    return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))))}),
    blk&&el("div",{class:"mut",text:ss.map(s=>s).length?blockLbl(ss[0])+(new Set(ss.map(s=>s.t)).size>1?" · "+blockLbl(ss.find(s=>s.t!==ss[0].t)):""):""})))});
  hqCard(m);airCard(m,A)}
-function airCard(m,A){const out=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=24*dayIdx;
- for(let b=d0;b<d0+24;b+=3){const fr=act.filter(p=>{const bl=(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3);if(bl)return false;return !(A.ua[p.id]||[]).some(u=>b<u.e&&u.s<b+3)});out.push([b,fr])}
- m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:hh((b+ORG)%24)+"–"+hh((b+ORG+3)%24)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))))}
+function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=24*dayIdx;
+ const on=(p,b)=>(A.per[p.id]||[]).some(s=>s.t<b+3&&b<s.e);
+ const tl=s=>s.task==="hamal"?s.pos.label:taskName(s.task).replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ").replace("נת״מ 105 – מפקד","נת״מ מפקד");
+ for(let b=d0;b<d0+24;b+=3){const fr=[],rs=[];
+  act.forEach(p=>{if((A.ua[p.id]||[]).some(u=>b<u.e&&u.s<b+3))return;if(on(p,b))return;
+   const last=(A.per[p.id]||[]).filter(s=>s.e<=b+3&&b<s.e+s.rest).sort((x,y)=>y.e-x.e)[0];
+   if(last)rs.push([p,last]);else if(!(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3))fr.push(p)});
+  out.push([b,fr]);rst.push([b,rs])}
+ const lbl=b=>hh((b+ORG)%24)+"–"+hh((b+ORG+3)%24);
+ m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))));
+ m.append(el("div",{class:"card"},el("h3",{text:"במנוחה"}),el("div",{class:"mut",text:"מי במנוחה אחרי משמרת, מאיזו משימה וכמה זמן עבר"}),rst.map(([b,rs])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},rs.length?rs.map(([p,s])=>el("span",{class:"chip"},em(p)+" "+sn(p.id)+" · "+tl(s)+" · סיים "+hh((s.e+ORG)%24))):el("span",{class:"mut",text:"אין"}))))))}
 function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq);if(!h.length)return;m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id)))))))}
 function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
