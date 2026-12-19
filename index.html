@@ -392,10 +392,10 @@ function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.activ
    if(last)rs.push([p,last]);else if(!(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3))fr.push(p)});
   out.push([b,fr]);rst.push([b,rs])}
  const lbl=b=>hh((b+ORG)%24)+"–"+hh((b+ORG+3)%24);
- m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))));
- m.append(el("div",{class:"card"},el("h3",{text:"במנוחה"}),el("div",{class:"mut",text:"מי במנוחה אחרי משמרת, מאיזו משימה וכמה זמן עבר"}),rst.map(([b,rs])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},rs.length?rs.map(([p,s])=>el("span",{class:"chip"},em(p)+" "+sn(p.id)+" · "+tl(s)+" · סיים "+hh((s.e+ORG)%24))):el("span",{class:"mut",text:"אין"}))))))}
-function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq);if(!h.length)return;m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip"},em(p)+" "+sn(p.id)))))))}
-function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
+ m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))));
+ m.append(el("div",{class:"card"},el("h3",{text:"במנוחה"}),el("div",{class:"mut",text:"מי במנוחה אחרי משמרת, מאיזו משימה וכמה זמן עבר"}),rst.map(([b,rs])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},rs.length?rs.map(([p,s])=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id)+" · "+tl(s)+" · סיים "+hh((s.e+ORG)%24))):el("span",{class:"mut",text:"אין"}))))))}
+function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq);if(!h.length)return;m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id)))))))}
+function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(pid)personSheet(pid,s);else if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
 const blockLbl=s=>DSd(Math.floor(s.t/24))+" "+hh((s.t+ORG)%24)+" ← "+(s.e>=168?"סוף השבוע":DSd(Math.floor(s.e/24))+" "+hh((s.e+ORG)%24));
 function auto(mode){const w=weekISO;const ex=(schedules[w]||{}).a||{};const ws=pISO(w),lv={};const ua=unavail(w);for(const p in ua)lv[p]=ua[p];
@@ -418,6 +418,25 @@ function notes(w,A){const items=[],{v}=slotsOf(),post=isPost(w);
   items.length?items.slice(0,40).map(i=>el("button",{class:"note "+i[0],text:i[1],onclick:()=>{if(i[2]!=null){dayIdx=i[2];render();window.scrollTo(0,0)}}})):el("div",{class:"mut",text:"אין הערות – הכול נראה תקין ✓"}),
   items.length>40&&el("div",{class:"mut",text:"ועוד "+(items.length-40)+"…"}))}
 
+function personSheet(pid,s){const w=weekISO,A=analyze(w),p=pById()[pid];if(!p)return;const L=$("#layer"),close=()=>L.replaceChildren();
+ const mine=(A.per[pid]||[]).slice().sort((a,b)=>a.t-b.t);let H=0,N=0;const by={};
+ const cat=x=>{const k=cfg.tasks.find(q=>q.id===x.task)||{};return(!k.lead&&k.count===1&&k.type!=="block")?"שמירות":taskName(x.task)};
+ mine.forEach(x=>{H+=x.e-x.t;N+=nightCount(x.t,x.e,cfg.nightFrom,cfg.nightTo);by[cat(x)]=(by[cat(x)]||0)+1});
+ const all=stats(Object.keys(schedules))[pid]||{shifts:0,hours:0,nights:0};
+ const tg=[];if((p.tags||[]).includes("hamal"))tg.push("חמליסט");if((p.tags||[]).includes("cmd"))tg.push("מפקד");if((p.tags||[]).includes("natcmd"))tg.push("מפקד נת״מ");if(p.abroad)tg.push("בחו״ל");if(p.hq)tg.push("חפ״ק");
+ const line=x=>{const n=nightCount(x.t,x.e,cfg.nightFrom,cfg.nightTo)>0;const when=x.block?blockLbl(x):DSd(Math.floor((x.t+ORG)/24))+" "+hh(x.h)+"–"+hh(x.h+(x.e-x.t));
+  return el("div",{style:"padding:5px 0;border-bottom:1px solid #8883"+(s&&x.key===s.key?";font-weight:700":"")},when+" · "+taskName(x.task).replace("שמירה – עמדה ","שמירה ")+(x.pos.label&&x.pos.label!=="שומר"&&x.pos.label!=="לוחם"?" · "+x.pos.label:"")+(n?" 🌙":""))};
+ L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
+  el("div",{class:"row"},el("b",{text:em(p)+" "+p.name}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
+  el("div",{class:"mut",text:"מוסמך / תפקיד: "+(p.role||"לא הוזן")}),
+  tg.length?el("div",{class:"mut",text:tg.join(" · ")}):null,
+  el("div",{class:"row",style:"margin:8px 0"},el("span",{class:"bd",text:"שבוע "+wLabel(w)}),el("span",{class:"bd",text:mine.length+" משמרות"}),el("span",{class:"bd",text:H+" ש׳"}),el("span",{class:"bd",text:"🌙 "+N})),
+  Object.keys(by).length?el("div",{class:"mut",text:Object.entries(by).map(([k,v])=>k+": "+v).join(" · ")}):null,
+  el("div",{class:"mut",style:"margin-top:4px",text:"מצטבר כל השבועות: "+all.shifts+" משמרות · "+all.hours+" ש׳ · 🌙 "+all.nights}),
+  el("h3",{style:"margin:10px 0 2px",text:"המשמרות השבוע"}),
+  mine.length?mine.map(line):el("div",{class:"mut",text:"לא משובץ השבוע"}),
+  (A.ua[pid]||[]).length?el("div",{class:"mut",style:"margin-top:8px",text:"🏠 "+(A.ua[pid]||[]).map(u=>u.label+" ("+DSd(Math.floor(Math.max(0,u.s)/24))+" ← "+DSd(Math.floor(Math.min(167,u.e)/24))+")").join(" · ")}):null,
+  isEd&&s?el("button",{class:"b p",style:"margin-top:10px",text:"החלף חייל / הסר שיבוץ",onclick:()=>{close();picker(s)}}):null)))}
 function picker(s){const w=weekISO,A=analyze(w),cur=A.a[s.key],sts=stats([w]);const L=$("#layer");
  const close=()=>L.replaceChildren();
  const set=pid=>{const x=schedules[w]||{a:{}};const a=Object.assign({},x.a);if(pid)a[s.key]=pid;else delete a[s.key];schedules[w]={a,updated:Date.now()};saveWeek(w);close();render()};
@@ -580,7 +599,7 @@ function vBal(m){back(m);const w=weekISO,ws=balScope==="week"?[w]:Object.keys(sc
   el("div",{class:"mut",style:"margin-top:6px",text:"לילה = משמרת שנוגעת בטווח "+hh(cfg.nightFrom)+"–"+hh(cfg.nightTo)+" · ממוצע לילות לאדם: "+avg.toFixed(1)+" · לחיצה על כותרת ממיינת. אדום = מעל הממוצע ביותר מ־1.5."}))
  );
  m.append(el("div",{class:"tw"},el("table",null,el("tr",null,col.map(([k,l])=>el("th",{text:l+(balSort===k?" ▾":""),onclick:()=>{balSort=k;render()}}))),
-  rows.map(p=>el("tr",null,col.map(([k])=>{const v=val(p,k);return el("td",{class:k==="nights"&&v>avg+1.5?"hi":"",text:k==="name"?v:String(v)})}))))))}
+  rows.map(p=>el("tr",null,col.map(([k])=>{const v=val(p,k);return el("td",{class:k==="nights"&&v>avg+1.5?"hi":"",text:k==="name"?v:String(v),onclick:k==="name"?()=>personSheet(p.id):null})}))))))}
 
 let pplEdit=false;
 function vPpl(m){back(m);
