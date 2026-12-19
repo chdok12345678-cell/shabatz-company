@@ -209,12 +209,15 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   const mh=reg.length?TH/reg.length:0,mn=reg.length?TN/reg.length:0;
   const mc={};cats.forEach(c=>{let t=0;reg.forEach(p=>mine[p.id].forEach(v=>{if(v.cat===c)t++}));mc[c]=reg.length?t/reg.length:0});
   let gT=0;cats.forEach(c=>{if(c!=="nat")gT+=mc[c]});const sh={};cats.forEach(c=>sh[c]=c==="nat"||!gT?0:mc[c]/gT);
-  const WH=3,WN=160,WC=40,WA=40;
+  const WH=3,WN=160,WC=40,WS=150,WD=1.5;
   function f(p,iv){let h=0,n=0;const c={};iv.forEach(v=>{h+=v.h;n+=v.n;c[v.cat]=(c[v.cat]||0)+1});
     let j=(h-mh)*(h-mh)*WH+(n-mn)*(n-mn)*WN;
     if(!special(p)){let tot=0;cats.forEach(x=>{if(x!=="nat")tot+=(c[x]||0)});
       cats.forEach(x=>{if(x==="nat")return;const d=(c[x]||0)-tot*sh[x];j+=d*d*WC});
-      const so=iv.slice().sort((a,b)=>a.s-b.s);for(let i=1;i<so.length;i++)if(so[i].cat===so[i-1].cat&&so[i].cat!=="nat")j+=WA}
+      const so=iv.slice().sort((a,b)=>a.s-b.s);let run=1;
+      for(let i=1;i<=so.length;i++){const same=i<so.length&&so[i].cat===so[i-1].cat&&so[i].cat!=="nat"&&so[i].s-so[i-1].e<=so[i-1].rest+3;
+        if(same)run++;else{j+=(run-1)*(run-1)*WS;run=1}}
+      if(!c.nat){const dh={};iv.forEach(v=>{const d=Math.floor(v.s/24);dh[d]=(dh[d]||0)+v.h});const md=h/7;for(let d=0;d<7;d++){const x=(dh[d]||0)-md;j+=x*x*WD}}}
     return j}
   const movable=Object.keys(fresh).filter(k=>assign[k]&&byKey[k]&&!byKey[k].pos.need&&!byKey[k].pos.pref);
   const J0=()=>people.reduce((t,p)=>t+f(p,mine[p.id]),0);
