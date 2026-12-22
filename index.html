@@ -484,6 +484,18 @@ function vHome(m){back(m);if(!homeAt)homeAt=dtl(new Date());
  m.append(el("div",{class:"card"},el("h3",{text:"רשימת הבית ("+hs.length+")"}),hs.length?hs.map(r=>el("div",{class:"pr",style:"cursor:default"},el("span",{class:"sp"},el("div",{text:nm(r.person)}),el("div",{class:"mut",text:fdt(r.start)+" ← "+fdt(r.end)+" · "+r.note})),isEd&&el("button",{class:"b d s",text:"מחק",onclick:()=>{homes=homes.filter(x=>x.id!==r.id);dbdel("home/"+r.id);render()}}))):el("div",{class:"mut",text:"ריק. יציאות שאושרו בלשונית בקשות נכנסות לכאן אוטומטית."})))}
 
 function reqImpact(r){const m=slotsOf().m;let n=0;for(const w in schedules){if(!okW(w))continue;const ws=pISO(w),s=hrs(r.start,ws),e=hrs(r.end,ws),a=schedules[w].a||{};for(const k in a)if(a[k]===r.person&&m[k]&&m[k].t<e&&s<m[k].e)n++}return n}
+let capRes={};
+function reqCapacity(r){const sig=homes.length+"|"+Object.keys(schedules).map(w=>(schedules[w]||{}).updated||0).join(",");const c=capRes[r.id];if(c&&c.sig===sig)return c;
+ const m=slotsOf().m,res={sig,affected:0,covered:0,gaps:[],swaps:[],noSched:[],weeks:0};
+ for(const w in schedules){if(!okW(w))continue;const ws=pISO(w),s=hrs(r.start,ws),e=hrs(r.end,ws);if(!(s<200&&e>0))continue;if(!isPost(w))continue;
+  const sk=(w===cfg.firstWeek&&cfg.firstStart)||0;const a=Object.assign({},(schedules[w]||{}).a||{});const rm=Object.keys(a).filter(k=>a[k]===r.person&&m[k]&&m[k].t<e&&s<m[k].e);res.weeks++;if(!rm.length)continue;
+  rm.forEach(k=>delete a[k]);const lv=unavail(w);lv[r.person]=(lv[r.person]||[]).concat([{s,e,label:"בקשה"}]);const out=autoAssign(cfgFor(w),a,lv,"fill");
+  rm.forEach(k=>{const sl=m[k];res.affected++;const lbl=DSd(Math.floor(sl.t/24))+" "+dm(absDate(w,sl.t))+" "+hh((sl.t+ORG)%24)+" · "+taskName(sl.task).replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ").replace("נת״מ 105 – מפקד","מפקד נת״מ")+(sl.pos&&sl.pos.label&&sl.task==="hamal"?" ("+sl.pos.label+")":"");const nw=out.assign[k];if(nw){res.covered++;res.swaps.push(sn(nw)+" ← "+lbl)}else res.gaps.push(lbl)})}
+ capRes[r.id]=res;return res}
+function capBox(r){const c=reqCapacity(r);if(!c.weeks)return el("div",{class:"mut",text:"📊 סד״כ: הבקשה לא נופלת על שבוע בעמדות, אין השפעה."});
+ if(!c.affected)return el("div",{class:"mut",text:"📊 סד״כ: אין לחייל משמרות בזמן הזה – אפשר לאשר בלי השפעה."});
+ if(!c.gaps.length)return el("div",{class:"mut",style:"color:var(--acc)",text:"✅ סד״כ מספיק: "+c.affected+" משמרות יוחלפו וכל המשימות מכוסות."+(c.swaps.length?" (למשל "+c.swaps.slice(0,3).join(" · ")+")":"")});
+ return el("div",{class:"wm",text:"⚠ אין מספיק סד״כ: "+c.covered+" מתוך "+c.affected+" משמרות מכוסות. אין מחליף ל־"+c.gaps.length+": "+c.gaps.slice(0,6).join(" | ")+(c.gaps.length>6?" ועוד "+(c.gaps.length-6):"")})}
 function vReq(m){const now=new Date();try{if(!calPerson)calPerson=localStorage.getItem("shabatz_me")}catch(e){}if(!pById()[calPerson])calPerson=cfg.people[0].id;
  const person=el("select",{value:calPerson},cfg.people.map(p=>el("option",{value:p.id,text:p.name}))),
   sd=el("input",{type:"date",value:toISO(now)}),stt=el("input",{type:"time",value:"08:00"}),ed=el("input",{type:"date",value:toISO(now)}),et=el("input",{type:"time",value:"20:00"}),rs=el("input",{type:"text",placeholder:"סיבת האירוע (חתונה, תור לרופא…)"});
@@ -506,7 +518,7 @@ function vReq(m){const now=new Date();try{if(!calPerson)calPerson=localStorage.g
    el("div",null,el("b",{text:nm(r.person)})," ",el("span",{class:"st "+st,text:lab[st]})," ",fresh&&el("span",{class:"st pending",text:"🆕 חדש"})),
    el("div",{class:"mut",text:fdt(r.start)+" ← "+fdt(r.end)}),el("div",{text:r.reason}),
    isEd&&el("div",{class:"mut",text:isPost(w)?"השבוע בעמדות":"השבוע בבית"}),
-   imp>0&&el("div",{class:"wm",text:"⚠ מתנגש ב־"+imp+" משמרות משובצות"})),
+   imp>0&&el("div",{class:"wm",text:"⚠ מתנגש ב־"+imp+" משמרות משובצות"}),isEd&&st!=="rejected"&&capBox(r)),
    el("span",{class:"row",style:"flex-direction:column;align-items:stretch"},
     isEd&&st!=="approved"&&el("button",{class:"b p s",text:"אשר",onclick:()=>decide(r,"approved")}),
     isEd&&st!=="rejected"&&el("button",{class:"b s",text:"דחה",onclick:()=>decide(r,"rejected")}),
