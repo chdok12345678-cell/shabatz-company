@@ -492,7 +492,15 @@ function reqCapacity(r){const sig=homes.length+"|"+Object.keys(schedules).map(w=
   rm.forEach(k=>delete a[k]);const lv=unavail(w);lv[r.person]=(lv[r.person]||[]).concat([{s,e,label:"בקשה"}]);const out=autoAssign(cfgFor(w),a,lv,"fill");
   rm.forEach(k=>{const sl=m[k];res.affected++;const lbl=DSd(Math.floor(sl.t/24))+" "+dm(absDate(w,sl.t))+" "+hh((sl.t+ORG)%24)+" · "+taskName(sl.task).replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ").replace("נת״מ 105 – מפקד","מפקד נת״מ")+(sl.pos&&sl.pos.label&&sl.task==="hamal"?" ("+sl.pos.label+")":"");const nw=out.assign[k];if(nw){res.covered++;res.swaps.push(sn(nw)+" ← "+lbl)}else res.gaps.push(lbl)})}
  capRes[r.id]=res;return res}
-function capBox(r){const c=reqCapacity(r);if(!c.weeks)return el("div",{class:"mut",text:"📊 סד״כ: הבקשה לא נופלת על שבוע בעמדות, אין השפעה."});
+function capApproved(r){const sig=homes.length+"|"+Object.keys(schedules).map(w=>(schedules[w]||{}).updated||0).join(",");const c=capRes["a"+r.id];if(c&&c.sig===sig)return c;
+ const m=slotsOf().m,res={sig,weeks:0,gaps:[],soft:0};const hid="q_"+r.id;
+ for(const w in schedules){if(!okW(w)||!isPost(w))continue;const ws=pISO(w),s=hrs(r.start,ws),e=hrs(r.end,ws);if(!(s<200&&e>0))continue;res.weeks++;
+  const a=(schedules[w]||{}).a||{},v=slotsOf(w).v;const emp=v.filter(x=>!a[x.key]&&x.t<e&&s<x.e);if(!emp.length)continue;
+  const keep=homes;homes=homes.filter(x=>x.id!==hid);let lv;try{lv=unavail(w)}finally{homes=keep}
+  const out=autoAssign(cfgFor(w),a,lv,"fill");
+  emp.forEach(x=>{const lbl=DSd(Math.floor(x.t/24))+" "+dm(absDate(w,x.t))+" "+hh((x.t+ORG)%24)+" · "+taskName(x.task).replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ").replace("נת״מ 105 – מפקד","מפקד נת״מ")+(x.task==="hamal"&&x.pos.label?" ("+x.pos.label+")":"");if(out.assign[x.key])res.gaps.push(lbl);else res.soft++})}
+ capRes["a"+r.id]=res;return res}
+function capBox(r){if(stOf(r)==="approved"){const k=capApproved(r);if(k.gaps.length)return el("div",{class:"wm",text:"⚠ ★ בגלל שהבקשה אושרה נשארו "+k.gaps.length+" משבצות ריקות: "+k.gaps.slice(0,6).join(" | ")+(k.gaps.length>6?" ועוד "+(k.gaps.length-6):"")});return k.soft?el("div",{class:"mut",text:"📊 הבקשה אושרה. יש "+k.soft+" משבצות ריקות בזמן הזה אבל לא בגללה."}):el("div",{class:"mut",style:"color:var(--acc)",text:"✅ הבקשה אושרה ולא פגעה באף משימה."})}const c=reqCapacity(r);if(!c.weeks)return el("div",{class:"mut",text:"📊 סד״כ: הבקשה לא נופלת על שבוע בעמדות, אין השפעה."});
  if(!c.affected)return el("div",{class:"mut",text:"📊 סד״כ: אין לחייל משמרות בזמן הזה – אפשר לאשר בלי השפעה."});
  if(!c.gaps.length)return el("div",{class:"mut",style:"color:var(--acc)",text:"✅ סד״כ מספיק: "+c.affected+" משמרות יוחלפו וכל המשימות מכוסות."+(c.swaps.length?" (למשל "+c.swaps.slice(0,3).join(" · ")+")":"")});
  return el("div",{class:"wm",text:"⚠ אין מספיק סד״כ: "+c.covered+" מתוך "+c.affected+" משמרות מכוסות. אין מחליף ל־"+c.gaps.length+": "+c.gaps.slice(0,6).join(" | ")+(c.gaps.length>6?" ועוד "+(c.gaps.length-6):"")})}
