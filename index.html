@@ -114,9 +114,9 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:7, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
+    v:8, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
     tasks:[
-      {id:"hamal",name:"חמל",len:8,rest:8,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
+      {id:"hamal",name:"חמל",len:6,rest:12,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[24,84,132],end:192,counts:[6,5,5],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
@@ -372,14 +372,34 @@ const $=s=>document.querySelector(s);
 
 const isuWk=w=>{const p=toISO(addD(pISO(w),-7));return !isPost(w)&&p>=cfg.firstWeek&&isPost(p)};
 const isuTxt=()=>"איזומה לכל המחלקה: "+DSd(0)+" 12:00 ← "+DSd(1)+" 12:00. ב"+DSd(1)+" ב־12:00 יוצאים הביתה.";
+function minNeed(){const parts=[];let tot=0,ham=0;cfg.tasks.forEach(k=>{if(k.id==="natcmd")return;const lbl=k.name.replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ");let need;if(k.type==="block")need=Math.max(...(k.counts||[k.count]));else{need=((k.lead?1:0)+k.count)*Math.ceil((k.len+k.rest)/k.len);if(k.lead&&k.lead.need==="hamal")ham+=Math.ceil((k.len+k.rest)/k.len)}parts.push([lbl,need]);tot+=need});return{parts,tot,ham}}
+function capAt(d){const w=wkOf(d),ws=pISO(w),ua=unavail(w),h=hrs(dtl(d),ws),mn=minNeed();
+ const pres=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq&&!(ua[p.id]||[]).some(u=>u.s<=h&&h<u.e));
+ const hp=pres.filter(p=>(p.tags||[]).includes("hamal")).length,spare=pres.length-mn.tot,hamSpare=hp-mn.ham;
+ return{w,post:isPost(w)&&d>=pISO(cfg.firstWeek),pres:pres.length,mn,spare,hp,hamSpare}}
+function capSheet(){const L=$("#layer"),close=()=>L.replaceChildren();let d=new Date();d.setMinutes(0,0,0);let val=dtl(d);const body=el("div");
+ const paint=()=>{const D=new Date(val),r=capAt(D);body.replaceChildren(
+  !r.post?el("div",{class:"banner",text:"בזמן הזה המחלקה בבית (לא בעמדות), אין משימות."}):el("div",null,
+   el("div",{style:"font-size:22px;font-weight:700;margin:6px 0",text:r.spare>=0?("אפשר להוציא הביתה: "+r.spare):("חסרים "+(-r.spare)+" חיילים")}),
+   el("div",{class:"mut",text:"נוכחים עכשיו: "+r.pres+" · מינימום להחזיק: "+r.mn.tot+" ("+r.mn.parts.map(x=>x[0]+" "+x[1]).join(" · ")+")"}),
+   r.mn.ham?el("div",{class:r.hamSpare<0?"wm":"mut",text:"חמליסטים: "+r.hp+" נוכחים, צריך לפחות "+r.mn.ham+(r.hamSpare>=0?(" · מתוך היוצאים אפשר להוציא עד "+Math.min(r.hamSpare,Math.max(0,r.spare))+" חמליסטים"):" – אין מספיק חמליסטים לחמל")}):null,
+   r.spare>0?null:el("div",{class:"wm",text:r.spare===0?"אין מרווח: כל חייל נוסף שיוצא יפגע במשימה.":"אי אפשר לעמוד במינימום בזמן הזה."})),
+  el("div",{class:"mut",style:"margin-top:10px",text:"פנויים להוצאה בצהריים בכל יום של השבוע שמוצג:"}),
+  el("div",{class:"row",style:"flex-wrap:wrap;gap:6px"},[0,1,2,3,4,5,6].map(i=>{const x=addD(pISO(weekISO),i),q=capAt(x);return el("span",{class:"bd",text:DSd(i)+" "+dm(x)+": "+(q.post?q.spare:"בית")})})))};
+ const inp=el("input",{type:"datetime-local",value:val,onchange:e=>{if(e.target.value){val=e.target.value;paint()}}});
+ L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
+  el("div",{class:"row"},el("b",{text:"👥 כמה אפשר להוציא הביתה"}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
+  el("div",{class:"mut",text:"מינימום לפי ההגדרות: שמירות וחמל לפי אורך משמרת ומנוחה, ונת״מ 6 אנשים."}),
+  el("label",{class:"f"},"בזמן",inp),body)));paint()}
 function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf(w);
  m.append(el("div",{class:"card"},
-  el("div",{class:"wk"},el("button",{class:"b s",text:"› הבא",onclick:()=>{weekISO=toISO(addD(pISO(w),7));render()}}),el("div",{class:"t"},"שבוע "+wLabel(w),el("div",{class:"mut",text:post?"שבוע בעמדות":(isuWk(w)?"איזומה ואז בית":"שבוע בבית")})),el("button",{class:"b s",text:"קודם ‹",onclick:()=>{weekISO=toISO(addD(pISO(w),-7));render()}})),
+  el("div",{class:"wk"},el("button",{class:"b s",text:"› הבא",onclick:()=>{weekISO=toISO(addD(pISO(w),7));render()}}),el("div",{class:"t"},"שבוע "+wLabel(w),el("div",{class:"mut",text:post?"שבוע בעמדות":(isuWk(w)?"איזומה ואז בית":"שבוע בבית")}),isEd&&el("button",{class:"b s",text:"👥 אפשר להוציא",onclick:capSheet})),el("button",{class:"b s",text:"קודם ‹",onclick:()=>{weekISO=toISO(addD(pISO(w),-7));render()}})),
   isuWk(w)&&el("div",{class:"banner"},"🧳 "+isuTxt()),
   !post&&el("div",{class:"banner"},"זה שבוע בבית לפי המחזור. ",isEd&&el("button",{class:"b s",text:"סמן כשבוע בעמדות",onclick:()=>{cfg.refWeek=w;saveCfg();render()}})),
   isEd&&el("div",{class:"row",style:"margin-top:8px"},
-   el("button",{class:"b p s",text:"שבץ ריקים",onclick:()=>auto("empty")}),
-   el("button",{class:"b s",text:"שבץ מחדש",onclick:()=>auto("all")}),
+   el("button",{class:"b p s",text:"שבץ ריקים",onclick:()=>{if(confirm("לשבץ את המשבצות הריקות בשבוע הזה?\nשיבוצים שכבר קיימים לא יוזזו."))auto("empty")}}),
+   el("button",{class:"b s",text:"👥 כמה אפשר להוציא",onclick:capSheet}),
+   el("button",{class:"b s",text:"שבץ מחדש",onclick:()=>{if(confirm("לשבץ מחדש את כל השבוע?\nזה ימחק את כל השיבוץ הקיים, כולל שינויים ידניים שעשית, ויחליף אותו בשיבוץ חדש."))auto("all")}}),
    el("button",{class:"b d s",text:"נקה",onclick:()=>{if(!confirm("לנקות את כל השיבוץ של השבוע?"))return;schedules[w]={a:{}};saveWeek(w);render()}}))));
  isEd&&m.append(notes(w,A));
  const ds=pISO(w);
