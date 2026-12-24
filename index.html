@@ -398,7 +398,7 @@ const taskName=id=>(cfg.tasks.find(t=>t.id===id)||{name:id}).name;
 function analyze(w){const {v,m}=slotsOf(w),a=(schedules[w]||{}).a||{},ua=unavail(w),per={},warns={},gaps=[];
  for(const s of v){const pid=a[s.key];if(!pid){gaps.push(s);continue}(per[pid]=per[pid]||[]).push(s)}
  for(const pid in per)for(const s of per[pid]){const c=check(pid,s,per[pid],ua);if(c.length)warns[s.key]=c}
- cfg.tasks.filter(k=>k.prefer).forEach(k=>{const g={};v.filter(s=>s.task===k.id&&!s.pos.need).forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const has=L.some(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes(k.prefer)});if(!has){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"אין נהג פומ״ה בכוננות הזאת"}])}}});
+ cfg.tasks.filter(k=>k.prefer).forEach(k=>{const g={};v.filter(s=>s.task===k.id&&!s.pos.need).forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const t0=+tt,t1=Math.max(...L.map(s=>s.e));const has=v.filter(s=>s.task===k.id&&!s.pos.need&&s.t<t1&&t0<s.e).some(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes(k.prefer)});if(!has){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"אין נהג פומ״ה בכוננות הזאת"}])}}});
  return {a,per,warns,gaps,ua}}
 const sev=c=>c.some(x=>x.k!=="role")?"bad":"warn";
 
