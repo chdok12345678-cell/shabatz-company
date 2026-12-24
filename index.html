@@ -114,7 +114,7 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:12, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
+    v:12, pairs:[], waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:6,rest:6,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"post",name:"ש״ג",len:3,rest:6,lead:null,count:1,label:"שומר"},
@@ -164,6 +164,9 @@ function conflictsWith(ivs,s,e,rest){
   return null;
 }
 function onLeave(leaves,s,e){ return leaves.some(l=>s<l.e&&l.s<e); }
+function pairSetup(cfg,catOf){const bud={};(cfg.pairs||[]).forEach(p=>{[[p.a,p.b],[p.b,p.a]].forEach(([x,y])=>{(bud[x]=bud[x]||[]).push({id:y,w:p.w||40,pri:!!p.pri,task:p.task||null,one:!!p.one})})});
+  const grp=s=>{const t=s.task==="natcmd"?"nat":s.task;if(s.block)return t+"|"+s.t;return catOf[s.task]==="guard"?t+"|d"+Math.floor((s.t+ORG)/24):t+"|"+s.t};
+  return {bud,grp,has:Object.keys(bud).length>0}}
 function autoOnce(cfg,existing,leavesBy,mode,noise){
   const stand=new Set(cfg.tasks.filter(t=>t.standby).map(t=>t.id));
   const allSlots=clipSlots(genSlots(cfg),cfg._skip||0), byKey={}; allSlots.forEach(s=>byKey[s.key]=s);
@@ -174,6 +177,9 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
   const st={}; people.forEach(p=>st[p.id]={ivs:[],hours:0,nights:0,cnt:{}});
   const assign={};
   if(mode!=="all") for(const k in existing){ const s=byKey[k], pid=existing[k]; if(s&&stand.has(s.task)){if(st[pid])svEx[k]=pid;continue} if(s&&st[pid]){ assign[k]=pid; st[pid].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]}); st[pid].cnt[catOf[s.task]]=(st[pid].cnt[catOf[s.task]]||0)+1; st[pid].hours+=(s.e-s.t)*(s.w||1); st[pid].nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo)*(s.wn||1); } }
+  const PR=pairSetup(cfg,catOf),gm={},shared={};
+  const addG=(s,pid)=>{const g=PR.grp(s);const m=gm[g]=gm[g]||[];(PR.bud[pid]||[]).forEach(b=>{if(m.includes(b.id)){const pk=[pid,b.id].sort().join("|");(shared[pk]=shared[pk]||new Set()).add(g)}});m.push(pid)};
+  if(PR.has)for(const k in assign)addG(byKey[k],assign[k]);
   let gaps=0; const fresh={};
   const isF=x=>x.pos.need||x.pos.pref, isB=x=>!isF(x)&&x.block;
   const order=[...slots.filter(x=>x.task==="natcmd"),...slots.filter(x=>isF(x)&&x.task!=="natcmd"),...slots.filter(isB),...slots.filter(x=>!isF(x)&&!x.block)];
@@ -196,11 +202,12 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       if(hasPatrol&&p.tags.includes("psq")&&s.task!=="patrol") sc+=150;
       if(noise) sc+=Math.random()*noise;
       const last=st[p.id].ivs.reduce((m,v)=>Math.max(m,v.e),-99); sc-=Math.min(s.t-last,48)*0.01;
+      if(PR.has&&PR.bud[p.id]){const g=PR.grp(s),m=gm[g]||[],isG=catOf[s.task]==="guard";PR.bud[p.id].forEach(b=>{if(b.task&&b.task!==s.task)return;if(m.includes(b.id)){const pk=[p.id,b.id].sort().join("|"),sh=shared[pk];if(b.pri&&sh&&sh.size>=3&&!sh.has(g))return;sc-=b.w*(isG?0.5:1)}})}
       if(sc<bs){bs=sc;best=p;}
     }
-    if(best){fresh[s.key]=1;assign[s.key]=best.id;st[best.id].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]});st[best.id].cnt[catOf[s.task]]=(st[best.id].cnt[catOf[s.task]]||0)+1;st[best.id].hours+=(s.e-s.t)*(s.w||1);st[best.id].nights+=nc*(s.wn||1);} else gaps++;
+    if(best){fresh[s.key]=1;assign[s.key]=best.id;if(PR.has)addG(s,best.id);st[best.id].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]});st[best.id].cnt[catOf[s.task]]=(st[best.id].cnt[catOf[s.task]]||0)+1;st[best.id].hours+=(s.e-s.t)*(s.w||1);st[best.id].nights+=nc*(s.wn||1);} else gaps++;
   }
-  const J=optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf);
+  const J=optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf,PR);
   const H={};people.forEach(p=>H[p.id]=0);for(const k in assign){const sl=byKey[k];if(sl&&H[assign[k]]!==undefined)H[assign[k]]+=sl.e-sl.t}
   const busy={};people.forEach(p=>busy[p.id]=[]);for(const k in assign){const sl=byKey[k];if(sl&&busy[assign[k]])busy[assign[k]].push({s:sl.t,e:sl.e,rest:sl.rest})}
   const svc={};people.forEach(p=>svc[p.id]=0);const svIv={};people.forEach(p=>svIv[p.id]=[]);
@@ -208,11 +215,11 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
     if(svIv[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;if(busy[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;return busy[p.id].some(v=>s.t>=v.e&&s.t<v.e+v.rest)?2:1};
   const svBy={};
   svSlots.forEach(s=>{const lead=!!s.pos.need;const prevT=s.t-((cfg.tasks.find(t=>t.id===s.task)||{}).len||6);const prevSet=new Set((svBy[prevT]||[]).filter(x=>x.lead===lead).map(x=>x.pid));let pid=svEx[s.key];if(pid){const p=people.find(x=>x.id===pid);if(!p||!svOk(p,s,lead))pid=null}
-    if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&s.i===1&&p.tags.includes(pf))?300:0)-(prevSet.has(p.id)?150:0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
+    if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&s.i===1&&p.tags.includes(pf))?300:0)-(prevSet.has(p.id)?150:0)-(PR.bud[p.id]||[]).reduce((t,b)=>{if(b.task&&b.task!==s.task)return t;const gI=svBy[s.t]||[];if(!gI.some(x=>x.pid===b.id))return t;if(b.one&&gI.some(x=>!x.lead&&x.pid!==p.id&&x.pid!==b.id&&(PR.bud[b.id]||[]).some(y=>y.one&&y.id===x.pid)))return t;return t+b.w},0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
     if(pid){assign[s.key]=pid;svc[pid]++;svIv[pid].push({s:s.t,e:s.e});(svBy[s.t]=svBy[s.t]||[]).push({lead,pid})}else gaps++});
   return {assign,gaps,total:allSlots.length,hours:H,J};
 }
-function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
+function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf,PR){
   const P={};people.forEach(p=>P[p.id]=p);
   const tg=(p,x)=>p.tags.includes(x);
   const hasPatrol=cfg.tasks.some(t=>t.id==="patrol");
@@ -244,6 +251,9 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   const cur={};people.forEach(p=>cur[p.id]=f(p,mine[p.id]));
   const rem=(arr,k)=>arr.filter(v=>v.key!==k);
   const ok=(arr,v)=>!arr.some(w=>conflictsWith([w],v.s,v.e,v.rest));
+  const gmem={};if(PR&&PR.has)for(const k in assign)if(byKey[k])(gmem[PR.grp(byKey[k])]=gmem[PR.grp(byKey[k])]||[]).push({pid:assign[k],k});
+  const pb=(pid,k)=>{if(!PR||!PR.has||!PR.bud[pid])return 0;const sl=byKey[k],m=gmem[PR.grp(sl)]||[],isG=catOf[sl.task]==="guard";let sm=0;PR.bud[pid].forEach(b=>{if(b.task&&b.task!==sl.task)return;if(m.some(x=>x.pid===b.id&&x.k!==k))sm+=b.pri?(isG?0:30):(isG?20:40)});return sm};
+  const mv=(k,pid)=>{if(!PR||!PR.has)return;const m=gmem[PR.grp(byKey[k])]||[];const e=m.find(x=>x.k===k);if(e)e.pid=pid};
   const N=Math.min(60000,movable.length*260);
   let acc=0,tries=0;
   for(let it=0;it<N;it++){
@@ -252,15 +262,15 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
     if(rnd()<0.5){
       const C=people[Math.floor(rnd()*people.length)];if(C.id===A||!allowed(C,k1))continue;
       const a2=rem(mine[A],k1),c2=mine[C.id];if(!ok(c2,v1))continue;
-      const d=f(P[A],a2)+f(C,c2.concat([v1]))-cur[A]-cur[C.id];
-      if(d<-1e-9){mine[A]=a2;mine[C.id]=c2.concat([v1]);cur[A]=f(P[A],mine[A]);cur[C.id]=f(C,mine[C.id]);assign[k1]=C.id;acc++}
+      const d=f(P[A],a2)+f(C,c2.concat([v1]))-cur[A]-cur[C.id]+pb(A,k1)-pb(C.id,k1);
+      if(d<-1e-9){mv(k1,C.id);mine[A]=a2;mine[C.id]=c2.concat([v1]);cur[A]=f(P[A],mine[A]);cur[C.id]=f(C,mine[C.id]);assign[k1]=C.id;acc++}
     } else {
       const k2=movable[Math.floor(rnd()*movable.length)],B=assign[k2];if(B===A||k1===k2)continue;
       const v2=info(k2);if(!allowed(P[A],k2)||!allowed(P[B],k1))continue;
       const a2=rem(mine[A],k1),b2=rem(mine[B],k2);if(!ok(a2,v2)||!ok(b2,v1))continue;
       const a3=a2.concat([v2]),b3=b2.concat([v1]);
-      const d=f(P[A],a3)+f(P[B],b3)-cur[A]-cur[B];
-      if(d<-1e-9){mine[A]=a3;mine[B]=b3;cur[A]=f(P[A],a3);cur[B]=f(P[B],b3);assign[k1]=B;assign[k2]=A;acc++}
+      const sameG=PR&&PR.has&&PR.grp(byKey[k1])===PR.grp(byKey[k2]);const d=f(P[A],a3)+f(P[B],b3)-cur[A]-cur[B]+(sameG?0:pb(A,k1)+pb(B,k2)-pb(B,k1)-pb(A,k2));
+      if(d<-1e-9){mv(k1,B);mv(k2,A);mine[A]=a3;mine[B]=b3;cur[A]=f(P[A],a3);cur[B]=f(P[B],b3);assign[k1]=B;assign[k2]=A;acc++}
     }
   }
   return J0();
