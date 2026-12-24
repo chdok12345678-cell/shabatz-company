@@ -152,6 +152,11 @@ function genSlots(cfg){
       });
     }
   });
+  const bnd=[];cfg.tasks.forEach(t=>{if(t.type==="block")(t.blocks||[]).slice(1).forEach(x=>{if(!bnd.includes(x))bnd.push(x)})});
+  const out=[];slots.forEach(sl=>{const tk=cfg.tasks[sl.ti];const lastI=((tk.lead?1:0)+tk.count)-1;const bb=(tk.standby&&sl.i===lastI&&!sl.pos.need)?bnd.find(x=>sl.t<x&&x<sl.e):undefined;
+    if(bb===undefined){out.push(sl);return}
+    out.push(Object.assign({},sl,{e:bb}));out.push(Object.assign({},sl,{key:sl.task+"_"+bb+"_"+sl.i,t:bb,d:Math.floor(bb/24),h:(bb+ORG)%24}))});
+  slots.length=0;out.forEach(x=>slots.push(x));
   slots.sort((a,b)=>a.t-b.t||(!!b.pos.need)-(!!a.pos.need)||a.ti-b.ti||a.i-b.i);
   return slots;
 }
@@ -454,7 +459,7 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf(w);
   const ss=blk?v.filter(s=>s.task===task.id&&s.t<dayHi(dayIdx)&&s.e>dayLo(dayIdx)):v.filter(s=>cd(s.t)===dayIdx&&s.task===task.id);const ts=[...new Set(ss.map(s=>s.t))];
   if(blk&&!ts.length)return;
   m.append(el("div",{class:"card"},el("h3",{text:task.name}),ts.map(tt=>{const row=ss.filter(s=>s.t===tt);
-   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+task.len)}),el("span",{class:"rc"},[...(task.id==="nat"?v.filter(x=>x.task==="natcmd"&&x.t<=row[0].t&&row[0].t<x.e).map(x=>cell(x,A,true)):[]),...row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))]))}),
+   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+(row[0].e-row[0].t))}),el("span",{class:"rc"},[...(task.id==="nat"?v.filter(x=>x.task==="natcmd"&&x.t<=row[0].t&&row[0].t<x.e).map(x=>cell(x,A,true)):[]),...row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))]))}),
    blk&&el("div",{class:"mut",text:ss.map(s=>s).length?blockLbl(ss[0])+(new Set(ss.map(s=>s.t)).size>1?" · "+blockLbl(ss.find(s=>s.t!==ss[0].t)):""):""})))});
  hqCard(m);airCard(m,A)}
 function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=dayLo(dayIdx),d1=dayHi(dayIdx);
