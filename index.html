@@ -114,13 +114,13 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:11, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
+    v:12, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:6,rest:6,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"post",name:"ש״ג",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,93],end:168,counts:[6,6],extra:[{label:"נהג פומ״ה",need:"pumah"}],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
       {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[0,93],end:168,len:93,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"},
-      {id:"savana",name:"כוננות סוואנה",len:12,rest:0,lead:{label:"מפקד כוננות",need:"cmd"},count:4,label:"כונן",standby:true,prefer:"pumah"}
+      {id:"savana",name:"כוננות סוואנה",len:6,rest:0,lead:{label:"מפקד כוננות",need:"cmd"},count:4,label:"כונן",standby:true,prefer:"pumah"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
@@ -206,9 +206,10 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
   const svc={};people.forEach(p=>svc[p.id]=0);const svIv={};people.forEach(p=>svIv[p.id]=[]);
   const svOk=(p,s,lead)=>{if(onLeave(leavesBy[p.id]||[],s.t,s.e))return null;const tg=p.tags||[];if(lead){if(!tg.includes(s.pos.need))return null}else if(tg.includes("cmd")||tg.includes("natcmd")||tg.includes("guardonly"))return null;
     if(svIv[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;if(busy[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;return busy[p.id].some(v=>s.t>=v.e&&s.t<v.e+v.rest)?2:1};
-  svSlots.forEach(s=>{const lead=!!s.pos.need;let pid=svEx[s.key];if(pid){const p=people.find(x=>x.id===pid);if(!p||!svOk(p,s,lead))pid=null}
-    if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&s.i===1&&p.tags.includes(pf))?300:0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
-    if(pid){assign[s.key]=pid;svc[pid]++;svIv[pid].push({s:s.t,e:s.e})}else gaps++});
+  const svBy={};
+  svSlots.forEach(s=>{const lead=!!s.pos.need;const prevT=s.t-((cfg.tasks.find(t=>t.id===s.task)||{}).len||6);const prevSet=new Set((svBy[prevT]||[]).filter(x=>x.lead===lead).map(x=>x.pid));let pid=svEx[s.key];if(pid){const p=people.find(x=>x.id===pid);if(!p||!svOk(p,s,lead))pid=null}
+    if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&s.i===1&&p.tags.includes(pf))?300:0)-(prevSet.has(p.id)?150:0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
+    if(pid){assign[s.key]=pid;svc[pid]++;svIv[pid].push({s:s.t,e:s.e});(svBy[s.t]=svBy[s.t]||[]).push({lead,pid})}else gaps++});
   return {assign,gaps,total:allSlots.length,hours:H,J};
 }
 function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
