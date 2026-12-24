@@ -114,19 +114,20 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:8, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
+    v:10, waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
     tasks:[
-      {id:"hamal",name:"חמל",len:6,rest:12,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
-      {id:"postA",name:"שמירה – עמדה א׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
-      {id:"postB",name:"שמירה – עמדה ב׳",len:3,rest:6,lead:null,count:1,label:"שומר"},
-      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[24,84,132],end:192,counts:[6,5,5],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
-      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[84],end:192,len:108,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"}
+      {id:"hamal",name:"חמל",len:6,rest:6,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
+      {id:"post",name:"ש״ג",len:3,rest:6,lead:null,count:1,label:"שומר"},
+      {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[24,93],end:192,counts:[6,6],extra:[{label:"נהג פומ״ה",need:"pumah"}],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
+      {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[24,93],end:192,len:99,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"},
+      {id:"savana",name:"כוננות סוואנה",len:12,rest:0,lead:{label:"מפקד כוננות",need:"cmd"},count:4,label:"כונן",standby:true,prefer:"pumah"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
 }
 function taskPositions(t,k){
   const a=[]; if(t.lead) a.push({label:t.lead.label,need:t.lead.need});
+  (t.extra||[]).forEach(x=>a.push({label:x.label,need:x.need}));
   const n=(t.counts&&k!==undefined&&t.counts[k]!==undefined)?t.counts[k]:t.count;
   for(let i=0;i<n;i++) a.push({label:t.label,need:null,pref:(t.id==="patrol"&&i===0)?"psq":null});
   return a;
@@ -137,7 +138,7 @@ function genSlots(cfg){
     if(task.type==="block"){
       const bl=task.blocks||[0];
       bl.forEach((t,k)=>{ const e=k+1<bl.length?bl[k+1]:(task.end||168);
-        taskPositions(task,k).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:(task.stagger?3*Math.floor(i/2):task.rest),w:(task.id==="nat"?1/3:1),wn:(task.id==="nat"?1/2:1),d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
+        taskPositions(task,k).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e,i,pos,rest:(task.stagger?3*Math.floor(i/2):task.rest),w:((task.id==="nat"||task.standby)?1/3:1),wn:((task.id==="nat"||task.standby)?1/2:1),d:Math.floor(t/24),h:(t+ORG)%24,block:true,k}));
       });
       return;
     }
@@ -163,16 +164,18 @@ function conflictsWith(ivs,s,e,rest){
 }
 function onLeave(leaves,s,e){ return leaves.some(l=>s<l.e&&l.s<e); }
 function autoOnce(cfg,existing,leavesBy,mode,noise){
-  const slots=genSlots(cfg).filter(s=>s.t>=(cfg._skip||0)), byKey={}; slots.forEach(s=>byKey[s.key]=s);
+  const stand=new Set(cfg.tasks.filter(t=>t.standby).map(t=>t.id));
+  const allSlots=genSlots(cfg).filter(s=>s.t>=(cfg._skip||0)), byKey={}; allSlots.forEach(s=>byKey[s.key]=s);
+  const slots=allSlots.filter(s=>!stand.has(s.task)), svSlots=allSlots.filter(s=>stand.has(s.task)), svEx={};
   const people=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);
   const hasPatrol=cfg.tasks.some(t=>t.id==="patrol");
   const catOf={}; cfg.tasks.forEach(t=>{catOf[t.id]=(!t.lead&&t.count===1&&t.type!=="block")?"guard":t.id});
   const st={}; people.forEach(p=>st[p.id]={ivs:[],hours:0,nights:0,cnt:{}});
   const assign={};
-  if(mode!=="all") for(const k in existing){ const s=byKey[k], pid=existing[k]; if(s&&st[pid]){ assign[k]=pid; st[pid].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]}); st[pid].cnt[catOf[s.task]]=(st[pid].cnt[catOf[s.task]]||0)+1; st[pid].hours+=(s.e-s.t)*(s.w||1); st[pid].nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo)*(s.wn||1); } }
+  if(mode!=="all") for(const k in existing){ const s=byKey[k], pid=existing[k]; if(s&&stand.has(s.task)){if(st[pid])svEx[k]=pid;continue} if(s&&st[pid]){ assign[k]=pid; st[pid].ivs.push({s:s.t,e:s.e,rest:s.rest,cat:catOf[s.task]}); st[pid].cnt[catOf[s.task]]=(st[pid].cnt[catOf[s.task]]||0)+1; st[pid].hours+=(s.e-s.t)*(s.w||1); st[pid].nights+=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo)*(s.wn||1); } }
   let gaps=0; const fresh={};
   const isF=x=>x.pos.need||x.pos.pref, isB=x=>!isF(x)&&x.block;
-  const order=[...slots.filter(isF),...slots.filter(isB),...slots.filter(x=>!isF(x)&&!x.block)];
+  const order=[...slots.filter(x=>x.task==="natcmd"),...slots.filter(x=>isF(x)&&x.task!=="natcmd"),...slots.filter(isB),...slots.filter(x=>!isF(x)&&!x.block)];
   for(const s of order){
     if(assign[s.key]) continue;
     let best=null,bs=1e9; const nc=nightCount(s.t,s.e,cfg.nightFrom,cfg.nightTo),night=nc>0;
@@ -181,10 +184,10 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("natcmd"))) continue;
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
       if(p.tags.includes("guardonly")&&catOf[s.task]!=="guard") continue;
-      if(s.block&&!s.pos.need&&st[p.id].cnt[catOf[s.task]]) continue;
+      if(s.block&&s.task!=="natcmd"&&st[p.id].cnt[catOf[s.task]]) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       const cat=catOf[s.task];
-      let sc=st[p.id].hours+(night?st[p.id].nights*12:0)+(st[p.id].cnt[cat]||0)*8;
+      let sc=st[p.id].hours+(night?st[p.id].nights*12:0)+(st[p.id].cnt[cat]||0)*8;if(s.task==="natcmd")sc+=(st[p.id].cnt[cat]||0)*1000;
       let prev=null; st[p.id].ivs.forEach(v=>{if(v.e<=s.t&&(!prev||v.e>prev.e))prev=v});
       if(prev&&prev.cat===cat) sc+=60;
       if(s.pos.pref){ if(p.tags.includes(s.pos.pref)) sc-=500; }
@@ -198,7 +201,14 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
   }
   const J=optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf);
   const H={};people.forEach(p=>H[p.id]=0);for(const k in assign){const sl=byKey[k];if(sl&&H[assign[k]]!==undefined)H[assign[k]]+=sl.e-sl.t}
-  return {assign,gaps,total:slots.length,hours:H,J};
+  const busy={};people.forEach(p=>busy[p.id]=[]);for(const k in assign){const sl=byKey[k];if(sl&&busy[assign[k]])busy[assign[k]].push({s:sl.t,e:sl.e,rest:sl.rest})}
+  const svc={};people.forEach(p=>svc[p.id]=0);const svIv={};people.forEach(p=>svIv[p.id]=[]);
+  const svOk=(p,s,lead)=>{if(onLeave(leavesBy[p.id]||[],s.t,s.e))return null;const tg=p.tags||[];if(lead){if(!tg.includes(s.pos.need))return null}else if(tg.includes("cmd")||tg.includes("natcmd")||tg.includes("guardonly"))return null;
+    if(svIv[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;if(busy[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;return busy[p.id].some(v=>s.t>=v.e&&s.t<v.e+v.rest)?2:1};
+  svSlots.forEach(s=>{const lead=!!s.pos.need;let pid=svEx[s.key];if(pid){const p=people.find(x=>x.id===pid);if(!p||!svOk(p,s,lead))pid=null}
+    if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&s.i===1&&p.tags.includes(pf))?300:0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
+    if(pid){assign[s.key]=pid;svc[pid]++;svIv[pid].push({s:s.t,e:s.e})}else gaps++});
+  return {assign,gaps,total:allSlots.length,hours:H,J};
 }
 function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf){
   const P={};people.forEach(p=>P[p.id]=p);
@@ -328,6 +338,18 @@ function repairLeave(r){if(!isEd)return;const m=slotsOf().m,now=new Date(),rep=[
  toast((rep.length?"הוחלפו "+rep.length+" משמרות: "+rep.slice(0,4).join(", ")+(rep.length>4?" ועוד "+(rep.length-4):""):"")+(gap.length?(rep.length?" · ":"")+"אין מחליף ל־"+gap.length+": "+gap.slice(0,3).join(", "):""))}
 function decide(r,st){decisions[r.id]=st;if(db)dbw("decisions/"+r.id,{status:st});const hid="q_"+r.id;
  if(st==="approved"){const h={id:hid,person:r.person,start:r.start,end:r.end,note:"יציאה"};homes=homes.filter(x=>x.id!==hid).concat(h);saveHome(h);repairLeave(h)}else{homes=homes.filter(x=>x.id!==hid);if(db)dbdel("home/"+hid)}lsSave();render()}
+let editId=null,editD=null;
+function startEdit(r){editId=r.id;editD={start:r.start,end:r.end,reason:r.reason||""};render()}
+function refillFree(r,old){let n=0;for(const w in schedules){if(!okW(w))continue;const ws=pISO(w),sl=slotsOf(w).v;if(!sl.some(s=>hrs(old.start,ws)<s.e&&s.t<hrs(old.end,ws)))continue;const a=Object.assign({},(schedules[w]||{}).a||{}),before=Object.keys(a).length;const res=autoAssign(cfgFor(w),a,unavail(w),"fill"),after=Object.keys(res.assign).length;if(after>before){schedules[w]={a:res.assign,updated:Date.now()};saveWeek(w);n+=after-before}}return n}
+function saveEdit(r){const d=editD;if(!d||!d.start||!d.end)return toast("מלא תאריכים ושעות");if(new Date(d.end)<=new Date(d.start))return toast("החזרה חייבת להיות אחרי היציאה");if(!isEd&&stOf(r)!=="pending")return toast("אי אפשר לערוך בקשה שכבר טופלה");
+ const old={start:r.start,end:r.end};r.start=d.start;r.end=d.end;r.reason=(d.reason||"").trim()||r.reason;saveDoc(r.uid);editId=null;editD=null;
+ if(isEd&&stOf(r)==="approved"){const h={id:"q_"+r.id,person:r.person,start:r.start,end:r.end,note:"יציאה"};homes=homes.filter(x=>x.id!==h.id).concat(h);saveHome(h);const n=refillFree(r,old);lsSave();render();if(n)toast("הבקשה עודכנה. שובצו "+n+" משבצות שהתפנו.");repairLeave(h);return}
+ lsSave();render();toast("הבקשה עודכנה")}
+function editBox(r){const inp=(k,l)=>el("label",{class:"f"},l,el("input",{type:"datetime-local",value:editD[k],oninput:e=>{editD[k]=e.target.value}}));
+ return el("div",{class:"card",style:"margin-top:6px"},el("div",{class:"row"},inp("start","יציאה"),inp("end","חזרה")),
+  el("label",{class:"f",style:"margin-top:6px"},"סיבה",el("input",{type:"text",value:editD.reason,oninput:e=>{editD.reason=e.target.value}})),
+  el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"b p s",text:"שמור שינויים",onclick:()=>saveEdit(r)}),el("button",{class:"b s",text:"ביטול",onclick:()=>{editId=null;editD=null;render()}})),
+  isEd&&stOf(r)==="approved"&&el("div",{class:"mut",text:"הבקשה מאושרת: השבצ״ק יתעדכן לפי הזמנים החדשים."}))}
 function delReq(r){requests=requests.filter(x=>x.id!==r.id);saveDoc(r.uid);if(isEd){delete decisions[r.id];if(db){dbdel("decisions/"+r.id);dbdel("home/q_"+r.id)}homes=homes.filter(x=>x.id!=="q_"+r.id)}lsSave();render()}
 const saveHome=r=>{if(db)dbw("home/"+r.id,r);else lsSave()};
 function later(f){clearTimeout(saveT);saveT=setTimeout(f,500)}
@@ -341,7 +363,7 @@ function unavail(w){const ws=pISO(w),out={};const add=(pid,s,e,label)=>{(out[pid
  return out}
 
 /* ---------- checks ---------- */
-function check(pid,s,mine,ua){const w=[];const p=pById()[pid];
+function check(pid,s,mine,ua){const w=[];const sv=t=>!!(cfg.tasks.find(q=>q.id===t)||{}).standby;const p=pById()[pid];
  if(!p){return [{k:"bad",m:"אדם שנמחק מהרשימה"}]}
  if(!p.active)w.push({k:"bad",m:"מסומן כלא פעיל"});
  if(p.abroad)w.push({k:"bad",m:"בחו״ל כל הסבב"});
@@ -350,6 +372,7 @@ function check(pid,s,mine,ua){const w=[];const p=pById()[pid];
  (ua[pid]||[]).forEach(u=>{if(s.t<u.e&&u.s<s.e)w.push({k:"home",m:"מוגדר בבית: "+u.label})});
  for(const o of mine){if(o.key===s.key)continue;
   if(s.t<o.e&&o.t<s.e){w.push({k:"overlap",m:"כפל שיבוץ עם "+taskName(o.task)+" "+hh(o.h)});continue}
+  if(sv(s.task)||sv(o.task))continue;
   if(o.e<=s.t){const g=s.t-o.e;if(g<o.rest)w.push({k:"rest",m:"משמרת אחרי משמרת: מנוחה "+g+" ש׳ במקום "+o.rest+" (אחרי "+taskName(o.task)+" "+hh(o.h)+")"})}
   else{const g=o.t-s.e;if(g<s.rest)w.push({k:"rest",m:"משמרת אחרי משמרת: מנוחה "+g+" ש׳ במקום "+s.rest+" (לפני "+taskName(o.task)+" "+hh(o.h)+")"})}}
  return w}
@@ -357,6 +380,7 @@ const taskName=id=>(cfg.tasks.find(t=>t.id===id)||{name:id}).name;
 function analyze(w){const {v,m}=slotsOf(w),a=(schedules[w]||{}).a||{},ua=unavail(w),per={},warns={},gaps=[];
  for(const s of v){const pid=a[s.key];if(!pid){gaps.push(s);continue}(per[pid]=per[pid]||[]).push(s)}
  for(const pid in per)for(const s of per[pid]){const c=check(pid,s,per[pid],ua);if(c.length)warns[s.key]=c}
+ cfg.tasks.filter(k=>k.prefer).forEach(k=>{const g={};v.filter(s=>s.task===k.id&&!s.pos.need).forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const has=L.some(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes(k.prefer)});if(!has){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"אין נהג פומ״ה בכוננות הזאת"}])}}});
  return {a,per,warns,gaps,ua}}
 const sev=c=>c.some(x=>x.k!=="role")?"bad":"warn";
 
@@ -372,7 +396,7 @@ const $=s=>document.querySelector(s);
 
 const isuWk=w=>{const p=toISO(addD(pISO(w),-7));return !isPost(w)&&p>=cfg.firstWeek&&isPost(p)};
 const isuTxt=()=>"איזומה לכל המחלקה: "+DSd(0)+" 12:00 ← "+DSd(1)+" 12:00. ב"+DSd(1)+" ב־12:00 יוצאים הביתה.";
-function minNeed(){const parts=[];let tot=0,ham=0;cfg.tasks.forEach(k=>{if(k.id==="natcmd")return;const lbl=k.name.replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ");let need;if(k.type==="block")need=Math.max(...(k.counts||[k.count]));else{need=((k.lead?1:0)+k.count)*Math.ceil((k.len+k.rest)/k.len);if(k.lead&&k.lead.need==="hamal")ham+=Math.ceil((k.len+k.rest)/k.len)}parts.push([lbl,need]);tot+=need});return{parts,tot,ham}}
+function minNeed(){const parts=[];let tot=0,ham=0;cfg.tasks.forEach(k=>{if(k.id==="natcmd"||k.standby)return;const lbl=k.name.replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ");let need;if(k.type==="block")need=Math.max(...(k.counts||[k.count]))+(k.extra||[]).length+(cfg.tasks.some(t=>t.id==="natcmd")?1:0);else{need=((k.lead?1:0)+k.count)*Math.ceil((k.len+k.rest)/k.len);if(k.lead&&k.lead.need==="hamal")ham+=Math.ceil((k.len+k.rest)/k.len)}parts.push([lbl,need]);tot+=need});return{parts,tot,ham}}
 function capAt(d){const w=wkOf(d),ws=pISO(w),ua=unavail(w),h=hrs(dtl(d),ws),mn=minNeed();
  const pres=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq&&!(ua[p.id]||[]).some(u=>u.s<=h&&h<u.e));
  const hp=pres.filter(p=>(p.tags||[]).includes("hamal")).length,spare=pres.length-mn.tot,hamSpare=hp-mn.ham;
@@ -389,7 +413,7 @@ function capSheet(){const L=$("#layer"),close=()=>L.replaceChildren();let d=new 
  const inp=el("input",{type:"datetime-local",value:val,onchange:e=>{if(e.target.value){val=e.target.value;paint()}}});
  L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
   el("div",{class:"row"},el("b",{text:"👥 כמה אפשר להוציא הביתה"}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
-  el("div",{class:"mut",text:"מינימום לפי ההגדרות: שמירות וחמל לפי אורך משמרת ומנוחה, ונת״מ 6 אנשים."}),
+  el("div",{class:"mut",text:"מינימום לפי ההגדרות: שמירות וחמל לפי אורך משמרת ומנוחה, ונת״מ 8 אנשים (כולל מפקד ונהג פומ״ה). כוננות סוואנה לא נספרת, היא נלקחת מהפנויים."}),
   el("label",{class:"f"},"בזמן",inp),body)));paint()}
 function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf(w);
  m.append(el("div",{class:"card"},
@@ -460,7 +484,7 @@ function personSheet(pid,s){const w=weekISO,A=analyze(w),p=pById()[pid];if(!p)re
  const cat=x=>{const k=cfg.tasks.find(q=>q.id===x.task)||{};return(!k.lead&&k.count===1&&k.type!=="block")?"שמירות":taskName(x.task)};
  mine.forEach(x=>{H+=(x.e-x.t)*(x.w||1);N+=nightCount(x.t,x.e,cfg.nightFrom,cfg.nightTo)*(x.wn||1);by[cat(x)]=(by[cat(x)]||0)+1});
  const all=stats(Object.keys(schedules))[pid]||{shifts:0,hours:0,nights:0};
- const tg=[];if((p.tags||[]).includes("hamal"))tg.push("חמליסט");if((p.tags||[]).includes("cmd"))tg.push("מפקד");if((p.tags||[]).includes("natcmd"))tg.push("מפקד נת״מ");if(p.abroad)tg.push("בחו״ל");if(p.hq)tg.push("חפ״ק");
+ const tg=[];if((p.tags||[]).includes("hamal"))tg.push("חמליסט");if((p.tags||[]).includes("cmd"))tg.push("מפקד");if((p.tags||[]).includes("natcmd"))tg.push("מפקד נת״מ");if((p.tags||[]).includes("pumah"))tg.push("נהג פומ״ה");if(p.abroad)tg.push("בחו״ל");if(p.hq)tg.push("חפ״ק");
  const line=x=>{const n=nightCount(x.t,x.e,cfg.nightFrom,cfg.nightTo)>0;const when=x.block?blockLbl(x):DSd(Math.floor((x.t+ORG)/24))+" "+hh(x.h)+"–"+hh(x.h+(x.e-x.t));
   return el("div",{style:"padding:5px 0;border-bottom:1px solid #8883"+(s&&x.key===s.key?";font-weight:700":"")},when+" · "+taskName(x.task).replace("שמירה – עמדה ","שמירה ")+(x.pos.label&&x.pos.label!=="שומר"&&x.pos.label!=="לוחם"?" · "+x.pos.label:"")+(n?" 🌙":""))};
  L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
@@ -546,8 +570,9 @@ function vReq(m){const now=new Date();try{if(!calPerson)calPerson=localStorage.g
    el("div",null,el("b",{text:nm(r.person)})," ",el("span",{class:"st "+st,text:lab[st]})," ",fresh&&el("span",{class:"st pending",text:"🆕 חדש"})),
    el("div",{class:"mut",text:fdt(r.start)+" ← "+fdt(r.end)}),el("div",{text:r.reason}),
    isEd&&el("div",{class:"mut",text:isPost(w)?"השבוע בעמדות":"השבוע בבית"}),
-   imp>0&&el("div",{class:"wm",text:"⚠ מתנגש ב־"+imp+" משמרות משובצות"}),isEd&&st!=="rejected"&&capBox(r)),
+   imp>0&&el("div",{class:"wm",text:"⚠ מתנגש ב־"+imp+" משמרות משובצות"}),isEd&&st!=="rejected"&&editId!==r.id&&capBox(r),editId===r.id&&editD&&editBox(r)),
    el("span",{class:"row",style:"flex-direction:column;align-items:stretch"},
+    (isEd||st==="pending")&&editId!==r.id&&el("button",{class:"b s",text:"✏️ ערוך",onclick:()=>startEdit(r)}),
     isEd&&st!=="approved"&&el("button",{class:"b p s",text:"אשר",onclick:()=>decide(r,"approved")}),
     isEd&&st!=="rejected"&&el("button",{class:"b s",text:"דחה",onclick:()=>decide(r,"rejected")}),
     (isEd||st==="pending")&&el("button",{class:"b d s",text:isEd?"מחק":"בטל",onclick:()=>delReq(r)})))}):el("div",{class:"mut",text:"אין בקשות עדיין."})),
@@ -595,9 +620,9 @@ function lFind(q){const vs=new Set();NRM(q).split(" ").forEach(w=>{if(!w)return;
  const sc=cfg.people.map(p=>{const toks=NRM(p.name).split(" ").filter(x=>x.length>=3);if(p.short&&NRM(p.short).length>=2)toks.push(NRM(p.short));let n=0;toks.forEach(t=>{if([...vs].some(v=>v===t||(t.length>=5&&lev1(v,t))))n++});return{p,n}}).filter(x=>x.n>0);
  if(!sc.length)return[];const mx=Math.max(...sc.map(x=>x.n));return sc.filter(x=>x.n===mx).map(x=>x.p)}
 function lRange(a,b){const d1=DS[a.getDay()]+" "+dm(a)+" "+hh(a.getHours());if(a.toDateString()===b.toDateString())return DS[a.getDay()]+" "+dm(a)+", "+hh(a.getHours())+"–"+hh(b.getHours());return d1+" עד "+DS[b.getDay()]+" "+dm(b)+" "+hh(b.getHours())}
-function lList(p){const now=new Date(),all=allAssign();return all.filter(x=>x.pid===p.id).map(x=>({x,st:absDate(x.w,x.s.t),en:absDate(x.w,x.s.e)})).sort((a,b)=>a.st-b.st).map(o=>{const t=taskName(o.x.s.task);const kind=/נת״מ/.test(t)?"nat":/חמל/.test(t)?"hamal":isGd(cfg.tasks.find(k=>k.id===o.x.s.task)||{})?"guard":"other";const mates=all.filter(y=>y.w===o.x.w&&y.s.task===o.x.s.task&&y.s.t===o.x.s.t&&y.pid!==p.id).map(y=>nm(y.pid));
+function lList(p){const now=new Date(),all=allAssign();return all.filter(x=>x.pid===p.id).map(x=>({x,st:absDate(x.w,x.s.t),en:absDate(x.w,x.s.e)})).sort((a,b)=>a.st-b.st).map(o=>{const t=taskName(o.x.s.task);const kind=/נת״מ/.test(t)?"nat":/חמל/.test(t)?"hamal":/סוואנה/.test(t)?"sav":isGd(cfg.tasks.find(k=>k.id===o.x.s.task)||{})?"guard":"other";const mates=all.filter(y=>y.w===o.x.w&&y.s.task===o.x.s.task&&y.s.t===o.x.s.t&&y.pid!==p.id).map(y=>nm(y.pid));
   return{kind,st:o.st,en:o.en,label:(kind==="guard"?t.replace("שמירה – ",""):kind==="nat"?(o.x.s.task==="natcmd"?"מפקד נת״מ 105":"נת״מ 105"):(o.x.s.pos.label||t)),role:o.x.s.pos.label,mates,past:o.en<now,h:o.x.s.e-o.x.s.t,n:nightCount(o.x.s.t,o.x.s.e,cfg.nightFrom,cfg.nightTo)}})}
-function localAnswer(q,me){const t=NRM(q);const kind=/נתם|105/.test(t)?"nat":/חמל|רץ חמל/.test(t)?"hamal":/שמיר|שמר|עמדה|שומר/.test(t)?"guard":null;const KN={nat:"נת״מ",hamal:"חמל",guard:"שמירה"};
+function localAnswer(q,me){const t=NRM(q);const kind=/נתם|105/.test(t)?"nat":/חמל|רץ חמל/.test(t)?"hamal":/שמיר|שמר|עמדה|שומר|(^| )שג( |$)/.test(t)?"guard":/סוואנה|כוננות/.test(t)?"sav":null;const KN={nat:"נת״מ",hamal:"חמל",guard:"שמירה",sav:"כוננות סוואנה"};
  if(/(^| )מי /.test(t)&&/עכשיו|כרגע|עכשו|בשעה|היום|מחר/.test(t)&&!lFind(q).length){const d=new Date();if(/מחר/.test(t))d.setDate(d.getDate()+1);const w=wkOf(d);if(d<pISO(cfg.firstWeek))return"המחזור מתחיל ב־"+dm(pISO(cfg.firstWeek))+", עד אז אין שיבוץ.";const r=whoIsOn(toISO(d),p2(d.getHours())+":00");if(r.status==="שבוע בבית")return"השבוע ("+wLabel(w)+") המחלקה בבית, אין משימות.";const ks=Object.keys(r.tasks||{});if(!ks.length)return"אין שיבוץ לשעה הזאת.";return"בשעה "+hh(d.getHours())+" ("+DS[d.getDay()]+" "+dm(d)+"):\n"+ks.map(k=>"• "+k+": "+r.tasks[k].join(", ")).join("\n")}
  if(/בית/.test(t)&&/מתי|שבוע/.test(t)&&!/אני|שלי/.test(t)&&!lFind(q).length){const o=overview();return"מחזור המחלקה:\n"+o.weeks.map(x=>"• "+x).join("\n")}
  let ps=lFind(q);const self=/(^| )(אני|שלי|לי|עליי|אותי)( |$)/.test(t);
@@ -691,7 +716,7 @@ function vPpl(m){back(m);
  m.append(el("div",{class:"mut",text:"חמליסט – רשאי לאייש חמליסט. מפקד סיור – רשאי לפקד על סיור. האימוג׳י נקבע לפי התפקיד שכתבת."}),el("button",{class:"b p s",style:"margin:6px 0",text:"＋ הוסף אדם",onclick:()=>{cfg.people.push({id:"p"+Date.now(),name:"חדש",role:"",tags:[],active:true});saveCfg();render()}}));
  cfg.people.forEach(p=>{const tg=(k,l)=>el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.tags.includes(k),onchange:e=>{p.tags=e.target.checked?[...new Set([...p.tags,k])]:p.tags.filter(x=>x!==k);later(saveCfg)}})," "+l);
   m.append(el("div",{class:"card"},el("div",{class:"pp"},el("input",{type:"text",value:p.name,oninput:e=>{p.name=e.target.value;later(saveCfg)}}),el("input",{type:"text",value:p.role,placeholder:"תפקיד",oninput:e=>{p.role=e.target.value;later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.short||"",placeholder:"שם בשבצ״ק (קצר)",oninput:e=>{p.short=e.target.value.trim();later(saveCfg)}}),el("input",{type:"text",class:"full",value:p.emoji||"",placeholder:"אימוג׳י אישי (אופציונלי)",oninput:e=>{p.emoji=e.target.value.trim();later(saveCfg)}})),
-   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),tg("natcmd","מפקד נת״מ"),tg("guardonly","רק שמירות"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
+   el("div",{class:"row",style:"margin-top:6px"},tg("hamal","חמליסט"),tg("cmd","מפקד סיור"),tg("psq","מלווה קבוע בסיור"),tg("natcmd","מפקד נת״מ"),tg("pumah","נהג פומ״ה"),tg("guardonly","רק שמירות"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.abroad,onchange:e=>{p.abroad=e.target.checked;saveCfg()}})," בחו״ל"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:!!p.hq,onchange:e=>{p.hq=e.target.checked;saveCfg();render()}})," חפ״ק 24/7"),el("label",{class:"mut"},el("input",{type:"checkbox",checked:p.active,onchange:e=>{p.active=e.target.checked;saveCfg()}})," פעיל"),el("span",{class:"sp"}),el("button",{class:"b d s",text:"מחק",onclick:()=>{cfg.people=cfg.people.filter(x=>x.id!==p.id);saveCfg();render()}}))))})}
 
 const nameIn=t=>el("input",{type:"text",value:t.name,style:"font-weight:700;width:100%;margin-bottom:6px",oninput:e=>{t.name=e.target.value;later(saveCfg)}});
 function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההגדרות זמינות למי שיש לו הרשאת עריכה."}));return}
@@ -702,7 +727,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
    el("label",{class:"f"},"שעת תחילת משמרת ראשונה",num(cfg.offset,0,23,n=>cfg.offset=n))),
   el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"תחילת לילה",num(cfg.nightFrom,0,23,n=>cfg.nightFrom=n)),el("label",{class:"f"},"סוף לילה",num(cfg.nightTo,0,12,n=>cfg.nightTo=n))),
   el("div",{class:"mut",style:"margin-top:6px",text:"שבועות עם הפרש זוגי מהשבוע הזה הם שבועות בעמדות, האחרים שבועות בבית."})));
- cfg.tasks.forEach(t=>{if(t.type==="block"){m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"mut",text:t.id==="nat"?"אותם חיילים 24 שעות ביממה, עד החילוף. 3 צוותים בשבוע: חמישי 12:00 עד מוצ״ש, מוצ״ש עד סוף שני, שלישי עד חמישי 12:00.":"משימה קבועה לפי ימים"}),t.id==="nat"&&el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"חיילים בצוות",num(t.count,1,12,n=>t.count=n)))));return}const len=el("select",{onchange:e=>{t.len=+e.target.value;saveCfg();render()},value:String(t.len)},[1,2,3,4,6,8,12,24].map(x=>el("option",{value:String(x),text:x+" ש׳"})));
+ cfg.tasks.forEach(t=>{if(t.type==="block"){m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"mut",text:t.id==="nat"?"אותם חיילים 24 שעות ביממה, עד החילוף. 2 צוותים בשבוע: חמישי 12:00 עד ראשון 09:00, וראשון 09:00 עד חמישי 12:00. בכל צוות 8 אנשים: מפקד, נהג פומ״ה ו־6 לוחמים.":"משימה קבועה לפי ימים"}),t.id==="nat"&&el("div",{class:"row",style:"margin-top:6px"},el("label",{class:"f"},"חיילים בצוות",num(t.count,1,12,n=>t.count=n)))));return}const len=el("select",{onchange:e=>{t.len=+e.target.value;saveCfg();render()},value:String(t.len)},[1,2,3,4,6,8,12,24].map(x=>el("option",{value:String(x),text:x+" ש׳"})));
   m.append(el("div",{class:"card"},nameIn(t),el("div",{class:"row"},el("label",{class:"f"},"אורך משמרת",len),el("label",{class:"f"},"מנוחה אחרי (ש׳)",num(t.rest,0,48,n=>t.rest=n)),el("label",{class:"f"},t.label+" (כמות)",num(t.count,0,12,n=>{t.count=n}))),
    el("div",{class:"mut",style:"margin-top:4px",text:t.lead?("בנוסף: "+t.lead.label+" אחד"):""})))});
  m.append(el("div",{class:"card"},el("button",{class:"b d",text:"אפס הגדרות וכוח אדם לברירת מחדל",onclick:ev=>{if(ev.target.dataset.s!=="1"){ev.target.dataset.s="1";ev.target.textContent="לחץ שוב לאישור";return}cfg=defaultCfg();saveCfg();render()}})))}
