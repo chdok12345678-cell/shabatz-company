@@ -61,7 +61,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu
 .chip small{display:block;font-size:10px;color:var(--mut)}
 .chip.hs{display:block;white-space:normal}.chip.hs .hm{display:flex;align-items:center;gap:5px}.chip.l.hs .hm{flex-direction:column;align-items:flex-start;gap:1px}.rc>.chip.hs{flex:1 1 100%;overflow:visible}.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}.chip .sw{display:flex;flex-direction:column;gap:1px;background:var(--acc2);border-radius:8px;padding:5px 8px;margin-top:3px;white-space:normal;line-height:1.3}.chip .sw b{font-size:14px;color:var(--acc)}.chip .sw i{font-style:normal;font-size:12px;color:var(--mut)}.chip .sw.on{outline:2px solid var(--acc)}
 .rt.tm{direction:ltr;text-align:right;width:86px;white-space:nowrap}
-.gg{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;gap:8px}.gc{border:1px solid var(--line);border-radius:12px;padding:6px 10px 8px;background:var(--bg)}.gc.nt{background:var(--card)}.gc .gt{font-size:12px;color:var(--mut);direction:ltr;text-align:right;margin-bottom:2px}.gc .chip{border:0;background:transparent;padding:2px 0;font-size:16px;width:100%;min-width:0}.gc .chip.hs{background:transparent}
+.gg{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;gap:8px}.gc{border:1px solid var(--line);border-radius:12px;padding:6px 10px 8px;background:var(--bg)}.gc .gt{font-size:12px;color:var(--mut);direction:ltr;text-align:right;margin-bottom:2px}.gc .chip{border:0;background:transparent;padding:2px 0;font-size:16px;width:100%;min-width:0}.gc .chip.hs{background:transparent}
 .swb{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #8883}.swp{display:block;width:100%;text-align:start}.swp.on{border-color:var(--acc);background:var(--acc2)}.swn{font-size:12px;margin-top:2px}.swn.w{color:var(--warn)}.swn.b{color:var(--bad)}.swn.i{color:var(--mut)}
 .chip.e{border-style:dashed;color:var(--mut)}
 .chip.bad{border-color:var(--bad);background:var(--bad2)}
@@ -160,7 +160,7 @@ function genSlots(cfg){
     }
   });
   const bnd=[];cfg.tasks.forEach(t=>{if(t.type==="block")(t.blocks||[]).slice(1).forEach(x=>{if(!bnd.includes(x))bnd.push(x)})});
-  const out=[];slots.forEach(sl=>{const tk=cfg.tasks[sl.ti];const lastI=((tk.lead?1:0)+tk.count)-1;const bb=(tk.standby&&sl.i===lastI&&!sl.pos.need)?bnd.find(x=>sl.t<x&&x<sl.e):undefined;
+  const out=[];slots.forEach(sl=>{const tk=cfg.tasks[sl.ti];const lastI=((tk.lead?1:0)+tk.count)-1;const bb=(tk.standby&&sl.i>=lastI-1&&sl.i>=(tk.lead?1:0)&&!sl.pos.need)?bnd.find(x=>sl.t<x&&x<sl.e):undefined;
     if(bb===undefined){out.push(sl);return}
     out.push(Object.assign({},sl,{e:bb}));out.push(Object.assign({},sl,{key:sl.task+"_"+bb+"_"+sl.i,t:bb,d:Math.floor(bb/24),h:(bb+ORG)%24}))});
   slots.length=0;out.forEach(x=>slots.push(x));
@@ -458,7 +458,7 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf(w);
  isEd&&m.append(notes(w,A));
  const ds=pISO(w);
  m.append(el("div",{class:"days"},[0,1,2,3,4,5,6,7].map(i=>{const d=DSd(i);const has=v.some(s=>cd(s.t)===i&&A.warns[s.key]),bad=v.some(s=>cd(s.t)===i&&A.warns[s.key]&&sev(A.warns[s.key])==="bad"),gap=A.gaps.some(s=>cd(s.t)===i);
-  return el("button",{class:dayIdx===i?"on":"",onclick:()=>{dayIdx=i;render()}},d,el("small",{text:dm(addD(ds,i))}),(has||gap)&&el("span",{class:"dot"+(bad?"":" w")}))})));
+  return el("button",{class:dayIdx===i?"on":"",onclick:()=>{dayIdx=i;render()}},d,el("small",{text:dm(addD(ds,i))}),isEd&&(has||gap)&&el("span",{class:"dot"+(bad?"":" w")}))})));
  m.append();
  const done=new Set();
  const rank=x=>x.id==="patrol"?0:(!x.lead&&x.count===1&&x.type!=="block")?1:x.id==="hamal"?2:x.type==="block"?4:3;
@@ -807,7 +807,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798196316";
+const BUILD="1798196637";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
