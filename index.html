@@ -59,7 +59,9 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:4px 8px;min-width:92px;text-align:start;color:var(--ink);font:inherit;font-size:13px;line-height:1.25}
 .chip small{display:block;font-size:10px;color:var(--mut)}
-.chip.hs{flex-wrap:wrap}.chip .sw{flex-basis:100%;font-size:11px;color:var(--acc);font-weight:600;white-space:normal}.chip .sw i{font-style:normal;font-weight:400;color:var(--mut);font-size:10px}
+.chip.hs{display:block;white-space:normal}.chip.hs .hm{display:flex;align-items:center;gap:5px}.chip.l.hs .hm{flex-direction:column;align-items:flex-start;gap:1px}.rc>.chip.hs{flex:1 1 100%;overflow:visible}.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}.chip .sw{display:flex;flex-direction:column;gap:1px;background:var(--acc2);border-radius:8px;padding:5px 8px;margin-top:3px;white-space:normal;line-height:1.3}.chip .sw b{font-size:14px;color:var(--acc)}.chip .sw i{font-style:normal;font-size:12px;color:var(--mut)}.chip .sw.on{outline:2px solid var(--acc)}
+.rt.tm{direction:ltr;text-align:right;width:86px;white-space:nowrap}
+.gg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gc{border:1px solid var(--line);border-radius:12px;padding:6px 10px 8px;background:var(--bg)}.gc.nt{background:var(--card)}.gc .gt{font-size:12px;color:var(--mut);direction:ltr;text-align:right;margin-bottom:2px}.gc .chip{border:0;background:transparent;padding:2px 0;font-size:16px;width:100%;min-width:0}.gc .chip.hs{background:transparent}@media(min-width:560px){.gg{grid-template-columns:repeat(4,1fr)}}
 .swb{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #8883}.swp{display:block;width:100%;text-align:start}.swp.on{border-color:var(--acc);background:var(--acc2)}.swn{font-size:12px;margin-top:2px}.swn.w{color:var(--warn)}.swn.b{color:var(--bad)}.swn.i{color:var(--mut)}
 .chip.e{border-style:dashed;color:var(--mut)}
 .chip.bad{border-color:var(--bad);background:var(--bad2)}
@@ -379,7 +381,7 @@ const SWMAX=60,swAbs=(w,m)=>new Date(pISO(w).getTime()+m*60000),swT=(w,m)=>{cons
 const swOf=(w,key)=>swaps.filter(x=>x.w===w&&x.key===key).sort((a,b)=>a.sm-b.sm);
 const saveSwap=r=>{if(db)Promise.resolve(db.doc("swaps/"+r.id).set(r)).catch(()=>{swaps=swaps.filter(x=>x.id!==r.id);toast("אין הרשאה לשמור החלפה");render()});else lsSave()};
 const delSwap=r=>{swaps=swaps.filter(x=>x.id!==r.id);if(db)Promise.resolve(db.doc("swaps/"+r.id).delete()).catch(()=>toast("אין הרשאה לבטל"));else lsSave();render()};
-const swLine=x=>el("span",{class:"sw"},"🔄 "+sn(x.sub)+" "+swT(x.w,x.sm)+"–"+swT(x.w,x.em)+" ",el("i",{text:"(במקום "+sn(x.orig)+")"}));
+const swLine=x=>{const n=Date.now(),on=n>=swAbs(x.w,x.sm)&&n<swAbs(x.w,x.em);return el("span",{class:"sw"+(on?" on":"")},el("b",{text:(on?"🔄 עכשיו: ":"🔄 החלפה: ")+nm(x.sub)}),el("i",null,el("span",{class:"ltr",text:swT(x.w,x.sm)+"–"+swT(x.w,x.em)})," · במקום "+nm(x.orig)))};
 function later(f){clearTimeout(saveT);saveT=setTimeout(f,500)}
 
 /* ---------- availability ---------- */
@@ -464,12 +466,13 @@ function vSched(m){const w=weekISO,A=analyze(w),post=isPost(w),{v}=slotsOf(w);
   const isG=x=>!x.lead&&x.count===1&&x.type!=="block";
   if(isG(task)){const gs=cfg.tasks.filter(isG);gs.forEach(g=>done.add(g.id));
    const ts=[...new Set(v.filter(s=>cd(s.t)===dayIdx&&gs.some(g=>g.id===s.task)).map(s=>s.t))].sort((a,b)=>a-b);
+   if(gs.length===1){const g=gs[0];m.append(el("div",{class:"card"},el("h3",{text:"שמירות · "+g.name.replace("שמירה – ","")}),el("div",{class:"gg"},ts.map(tt=>{const s=v.find(x=>x.task===g.id&&x.t===tt),nt=nightCount(tt,tt+g.len,cfg.nightFrom,cfg.nightTo)>0;return el("div",{class:"gc"+(nt?" nt":"")},el("div",{class:"gt"},(nt?"🌙 ":"")+hh((tt+ORG)%24)+"–"+hh((tt+ORG+g.len)%24)),s?cell(s,A,false):el("span",{class:"gh"}))}))));return}
    m.append(el("div",{class:"card"},el("h3",{text:"שמירות"}),el("div",{class:"rw hd"},el("span",{class:"rt"}),el("span",{class:"rc"},gs.map(g=>el("span",{class:"gh",text:g.name.replace("שמירה – ","")})))),
-    ts.map(tt=>el("div",{class:"rw"},el("span",{class:"rt",text:hh((tt+ORG)%24)+"–"+hh((tt+ORG+gs[0].len)%24)}),el("span",{class:"rc"},gs.map(g=>{const s=v.find(x=>x.task===g.id&&x.t===tt);return s?cell(s,A,false):el("span",{class:"gh"})}))))));return}
+    ts.map(tt=>el("div",{class:"rw"},el("span",{class:"rt tm",text:hh((tt+ORG)%24)+"–"+hh((tt+ORG+gs[0].len)%24)}),el("span",{class:"rc"},gs.map(g=>{const s=v.find(x=>x.task===g.id&&x.t===tt);return s?cell(s,A,false):el("span",{class:"gh"})}))))));return}
   const ss=blk?v.filter(s=>s.task===task.id&&s.t<dayHi(dayIdx)&&s.e>dayLo(dayIdx)):v.filter(s=>cd(s.t)===dayIdx&&s.task===task.id);const ts=[...new Set(ss.map(s=>s.t))];
   if(blk&&!ts.length)return;
   m.append(el("div",{class:"card"},el("h3",{text:task.name}),ts.map(tt=>{const row=ss.filter(s=>s.t===tt);
-   return el("div",{class:"rw"},el("span",{class:"rt",text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+(row[0].e-row[0].t))}),el("span",{class:"rc"},[...(task.id==="nat"?v.filter(x=>x.task==="natcmd"&&x.t<=row[0].t&&row[0].t<x.e).map(x=>cell(x,A,true)):[]),...row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))]))}),
+   return el("div",{class:"rw"},el("span",{class:"rt"+(blk?"":" tm"),text:blk?(task.id==="natcmd"?"מפקד":"צוות "+(row[0].k+1)):hh(row[0].h)+"–"+hh(row[0].h+(row[0].e-row[0].t))}),el("span",{class:"rc"},[...(task.id==="nat"?v.filter(x=>x.task==="natcmd"&&x.t<=row[0].t&&row[0].t<x.e).map(x=>cell(x,A,true)):[]),...row.map(s=>cell(s,A,!!task.lead&&(!!s.pos.need||s.pos.label!=="לוחם")))]))}),
    blk&&el("div",{class:"mut",text:ss.map(s=>s).length?blockLbl(ss[0])+(new Set(ss.map(s=>s.t)).size>1?" · "+blockLbl(ss.find(s=>s.t!==ss[0].t)):""):""})))});
  hqCard(m);airCard(m,A)}
 function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq);const d0=dayLo(dayIdx),d1=dayHi(dayIdx);
@@ -481,8 +484,8 @@ function airCard(m,A){const out=[],rst=[];const act=cfg.people.filter(p=>p.activ
    if(last)rs.push([p,last]);else if(!(A.per[p.id]||[]).some(s=>b<s.e+s.rest&&s.t<b+3))fr.push(p)});
   out.push([b,fr]);rst.push([b,rs])}
  const lbl=b=>hh((b+ORG)%24)+"–"+hh((b+ORG+3)%24);
- m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))));
- m.append(el("div",{class:"card"},el("h3",{text:"במנוחה"}),el("div",{class:"mut",text:"מי במנוחה אחרי משמרת, מאיזו משימה וכמה זמן עבר"}),rst.map(([b,rs])=>el("div",{class:"rw"},el("span",{class:"rt",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},rs.length?rs.map(([p,s])=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id)+" · "+tl(s)+" · סיים "+hh((s.e+ORG)%24))):el("span",{class:"mut",text:"אין"}))))))}
+ m.append(el("div",{class:"card"},el("h3",{text:"באוויר"}),el("div",{class:"mut",text:"פנויים בכל שעה: לא במשמרת ולא במנוחה אחריה"}),out.map(([b,fr])=>el("div",{class:"rw"},el("span",{class:"rt tm",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},fr.length?fr.map(p=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id))):el("span",{class:"mut",text:"אין"}))))));
+ m.append(el("div",{class:"card"},el("h3",{text:"במנוחה"}),el("div",{class:"mut",text:"מי במנוחה אחרי משמרת, מאיזו משימה וכמה זמן עבר"}),rst.map(([b,rs])=>el("div",{class:"rw"},el("span",{class:"rt tm",text:lbl(b)}),el("span",{class:"rc",style:"flex-wrap:wrap"},rs.length?rs.map(([p,s])=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id)+" · "+tl(s)+" · סיים "+hh((s.e+ORG)%24))):el("span",{class:"mut",text:"אין"}))))))}
 function hqCard(m){const h=cfg.people.filter(p=>p.active&&p.hq),ex=homes.filter(x=>x.hq).sort((a,b)=>a.start<b.start?-1:1);if(!h.length&&!(isEd&&true))return;
  m.append(el("div",{class:"card"},el("h3",{text:"חפ״ק"}),h.length&&el("div",{class:"mut",text:"24/7 בחפ״ק – קבוע, לא נכנסים לשיבוץ"}),h.length&&el("div",{class:"rw"},el("span",{class:"rc",style:"flex-wrap:wrap"},h.map(p=>el("span",{class:"chip",onclick:()=>personSheet(p.id)},em(p)+" "+sn(p.id))))),
   ex.length>0&&el("div",{class:"mut",style:"margin-top:8px",text:"תוספות זמניות לחפ״ק:"}),
@@ -497,7 +500,7 @@ function hqSheet(){const L=$("#layer"),close=()=>L.replaceChildren();let d=new D
   el("div",{class:"row"},el("b",{text:"➕ שבץ חייל לחפ״ק"}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
   el("label",{class:"f"},"חייל",person),el("label",{class:"f",style:"margin-top:6px"},"מתחיל",start),el("label",{class:"f",style:"margin-top:6px"},"לכמה זמן",hrsSel),info,
   el("button",{class:"b p",style:"margin-top:10px",text:"שבץ",onclick:()=>{if(!start.value||!person.value)return toast("בחר חייל וזמן");const st=new Date(start.value),h=+hrsSel.value,en=new Date(+st+(h+3)*3600e3);const x={id:"hq"+Date.now(),person:person.value,start:dtl(st),end:dtl(en),note:"חפ״ק "+h+" ש׳ + 3 ש׳ מנוחה",hq:{s:dtl(st),h}};homes.push(x);saveHome(x);close();render();repairLeave(x)}}))))}
-function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key],sws=pid?swOf(weekISO,s.key):[];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):"")+(sws.length?" hs":""),onclick:()=>{if(pid)personSheet(pid,s);else if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋",sws.map(swLine))}
+function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key],sws=pid?swOf(weekISO,s.key):[];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):"")+(sws.length?" hs":""),onclick:()=>{if(pid)personSheet(pid,s);else if(isEd)picker(s)}},sws.length?el("div",{class:"hm"},lbl&&el("small",{text:s.pos.label}),(wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):[lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋"],sws.map(swLine))}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
 const blockLbl=s=>DSd(cd(s.t))+" "+hh((s.t+ORG)%24)+" ← "+DSd(cd(s.e))+" "+hh((s.e+ORG)%24);
 function auto(mode){const w=weekISO;const ex=(schedules[w]||{}).a||{};const ws=pISO(w),lv={};const ua=unavail(w);for(const p in ua)lv[p]=ua[p];
@@ -804,7 +807,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798194179";
+const BUILD="1798195670";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
