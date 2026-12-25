@@ -59,6 +59,8 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:4px 8px;min-width:92px;text-align:start;color:var(--ink);font:inherit;font-size:13px;line-height:1.25}
 .chip small{display:block;font-size:10px;color:var(--mut)}
+.chip.hs{flex-wrap:wrap}.chip .sw{flex-basis:100%;font-size:11px;color:var(--acc);font-weight:600;white-space:normal}.chip .sw i{font-style:normal;font-weight:400;color:var(--mut);font-size:10px}
+.swb{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #8883}.swp{display:block;width:100%;text-align:start}.swp.on{border-color:var(--acc);background:var(--acc2)}.swn{font-size:12px;margin-top:2px}.swn.w{color:var(--warn)}.swn.b{color:var(--bad)}.swn.i{color:var(--mut)}
 .chip.e{border-style:dashed;color:var(--mut)}
 .chip.bad{border-color:var(--bad);background:var(--bad2)}
 .chip.warn{border-color:var(--warn);background:var(--warn2)}
@@ -117,13 +119,13 @@ const ORG=12;
 const DEFAULT_PEOPLE = [["טרם הוזנו חיילים","",[]]];
 function defaultCfg(){
   return {
-    v:12, pairs:[], waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
+    v:13, pairs:[], waNumber:"", dow:3, firstWeek:"2026-12-23", firstStart:0, weeks:6, refWeek:"2026-12-30", offset:12, nightFrom:22, nightTo:6,
     tasks:[
       {id:"hamal",name:"חמל",len:6,rest:6,lead:{label:"חמליסט",need:"hamal"},count:1,label:"רץ חמל"},
       {id:"post",name:"ש״ג",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,93],end:168,counts:[6,6],extra:[{label:"נהג פומ״ה",need:"pumah"}],len:60,rest:8,stagger:true,lead:null,count:6,label:"לוחם"},
       {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[0,93],end:168,len:93,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"},
-      {id:"savana",name:"כוננות סוואנה",len:6,rest:0,lead:{label:"מפקד כוננות",need:"cmd"},count:4,label:"כונן",standby:true,prefer:"pumah"}
+      {id:"savana",name:"כוננות סוואנה",len:6,rest:0,lead:{label:"מפקד כוננות",need:"cmd"},count:5,label:"כונן",standby:true,prefer:"pumah"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
@@ -310,7 +312,7 @@ const TABS=[["sched","שבצ״ק"],["cal","לוח שלי"],["req","בקשות"],
 const MORE=["home","bal","ppl","set","wa"];
 const EM=[[/^(סמל|מ[״"']{1,2}מ)/,"⭐"],[/קלע/,"🎯"],[/נגביסט/,"🔫"],[/נהג/,"🚙"],[/חובש/,"⛑️"],[/חמליסט/,"🎧"],[/רחפנ/,"🚁"],[/איבו/,"🛸"],[/קשר/,"📡"],[/מטוליסט/,"🚀"],[/דרקוניסט/,"🐉"],[/שוטר/,"👮"],[/חוד/,"🗡️"],[/חזן/,"🎤"],[/הריקוד/,"💃"],[/מלשין/,"🐀"],[/סמך מ/,"🎖️"],[/רס[״"']{1,2}פ/,"📦"]];
 function em(p){if(!p)return"";if(p.emoji)return p.emoji;for(const [r,e] of EM){if(r.test(p.role||""))return e}if((p.tags||[]).includes("hamal"))return"🎧";if((p.tags||[]).includes("cmd"))return"⭐";return"🙂"}
-let myEmail="",auth=null,myUid=null,decisions={},lastSent=null,seen=new Set(),srT=null,isEd=false,cfg=defaultCfg(),schedules={},requests=[],homes=[],db=null,tab="sched",dayIdx=0,weekISO,balScope="week",balSort="nights",homeAt=null,saveT=null;
+let myEmail="",auth=null,myUid=null,decisions={},lastSent=null,seen=new Set(),srT=null,isEd=false,cfg=defaultCfg(),schedules={},requests=[],homes=[],swaps=[],db=null,tab="sched",dayIdx=0,weekISO,balScope="week",balSort="nights",homeAt=null,saveT=null;
 
 function el(t,p,...k){const e=document.createElement(t);let v;if(p)for(const x in p){const val=p[x];if(x==="class")e.className=val;else if(x==="text")e.textContent=val;else if(x==="value"){v=val}else if(x==="checked")e.checked=!!val;else if(x.startsWith("on"))e.addEventListener(x.slice(2),val);else if(val!==false&&val!=null)e.setAttribute(x,val===true?"":val)}
  k.flat(9).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)))});if(v!==undefined)e.value=v;return e}
@@ -340,8 +342,8 @@ function toast(m){const t=el("div",{class:"toast",text:m});document.body.append(
 
 /* ---------- storage ---------- */
 const LS="shabatz_v1";
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({cfg,schedules,requests,homes,decisions}))}catch(e){}}
-function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||"null");if(o){cfg=normCfg(o.cfg);schedules=o.schedules||{};requests=(o.requests||[]).map(r=>Object.assign({uid:"local"},r));homes=o.homes||[];decisions=o.decisions||{}}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({cfg,schedules,requests,homes,decisions,swaps}))}catch(e){}}
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||"null");if(o){cfg=normCfg(o.cfg);schedules=o.schedules||{};requests=(o.requests||[]).map(r=>Object.assign({uid:"local"},r));homes=o.homes||[];swaps=o.swaps||[];decisions=o.decisions||{}}}catch(e){}}
 function normCfg(c){const d=defaultCfg();if(!c)return d;const o=Object.assign(d,c);if(c.v!==d.v){o.v=d.v;o.dow=d.dow;o.firstWeek=d.firstWeek;o.weeks=d.weeks;o.tasks=d.tasks;o.offset=d.offset}o.tasks=(c.v!==d.v)?d.tasks:(c.tasks&&c.tasks.length?c.tasks:d.tasks);o.people=(c.people&&c.people.length?c.people:d.people);return o}
 function dbw(path,obj){if(!db)return lsSave();Promise.resolve(db.doc(path).set(obj)).catch(()=>toast("אין הרשאת עריכה – רק המנהל יכול לשנות"))}
 function dbdel(path){if(!db)return lsSave();Promise.resolve(db.doc(path).delete()).catch(()=>toast("אין הרשאת עריכה"))}
@@ -373,6 +375,11 @@ function editBox(r){const inp=(k,l)=>el("label",{class:"f"},l,el("input",{type:"
   isEd&&stOf(r)==="approved"&&el("div",{class:"mut",text:"הבקשה מאושרת: השבצ״ק יתעדכן לפי הזמנים החדשים."}))}
 function delReq(r){requests=requests.filter(x=>x.id!==r.id);saveDoc(r.uid);if(isEd){delete decisions[r.id];if(db){dbdel("decisions/"+r.id);dbdel("home/q_"+r.id)}homes=homes.filter(x=>x.id!=="q_"+r.id)}lsSave();render()}
 const saveHome=r=>{if(db)dbw("home/"+r.id,r);else lsSave()};
+const SWMAX=60,swAbs=(w,m)=>new Date(pISO(w).getTime()+m*60000),swT=(w,m)=>{const d=swAbs(w,m);return p2(d.getHours())+":"+p2(d.getMinutes())};
+const swOf=(w,key)=>swaps.filter(x=>x.w===w&&x.key===key).sort((a,b)=>a.sm-b.sm);
+const saveSwap=r=>{if(db)Promise.resolve(db.doc("swaps/"+r.id).set(r)).catch(()=>{swaps=swaps.filter(x=>x.id!==r.id);toast("אין הרשאה לשמור החלפה");render()});else lsSave()};
+const delSwap=r=>{swaps=swaps.filter(x=>x.id!==r.id);if(db)Promise.resolve(db.doc("swaps/"+r.id).delete()).catch(()=>toast("אין הרשאה לבטל"));else lsSave();render()};
+const swLine=x=>el("span",{class:"sw"},"🔄 "+sn(x.sub)+" "+swT(x.w,x.sm)+"–"+swT(x.w,x.em)+" ",el("i",{text:"(במקום "+sn(x.orig)+")"}));
 function later(f){clearTimeout(saveT);saveT=setTimeout(f,500)}
 
 /* ---------- availability ---------- */
@@ -490,7 +497,7 @@ function hqSheet(){const L=$("#layer"),close=()=>L.replaceChildren();let d=new D
   el("div",{class:"row"},el("b",{text:"➕ שבץ חייל לחפ״ק"}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
   el("label",{class:"f"},"חייל",person),el("label",{class:"f",style:"margin-top:6px"},"מתחיל",start),el("label",{class:"f",style:"margin-top:6px"},"לכמה זמן",hrsSel),info,
   el("button",{class:"b p",style:"margin-top:10px",text:"שבץ",onclick:()=>{if(!start.value||!person.value)return toast("בחר חייל וזמן");const st=new Date(start.value),h=+hrsSel.value,en=new Date(+st+(h+3)*3600e3);const x={id:"hq"+Date.now(),person:person.value,start:dtl(st),end:dtl(en),note:"חפ״ק "+h+" ש׳ + 3 ש׳ מנוחה",hq:{s:dtl(st),h}};homes.push(x);saveHome(x);close();render();repairLeave(x)}}))))}
-function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):""),onclick:()=>{if(pid)personSheet(pid,s);else if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋")}
+function cell(s,A,lbl){const pid=A.a[s.key],wr=A.warns[s.key],sws=pid?swOf(weekISO,s.key):[];return el("button",{class:"chip"+(lbl?" l":"")+(pid?"":" e")+(wr?" "+sev(wr):"")+(sws.length?" hs":""),onclick:()=>{if(pid)personSheet(pid,s);else if(isEd)picker(s)}},lbl&&el("small",{text:s.pos.label}),pid?((wr?"⚠ ":"")+em(pById()[pid])+" "+sn(pid)):"＋",sws.map(swLine))}
 function sn(id){const p=pById()[id];if(!p)return"?";if(p.short)return p.short;const parts=p.name.trim().split(/\s+/),f=parts[0];const dup=cfg.people.filter(x=>x.name.trim().split(/\s+/)[0]===f).length>1;return dup&&parts[1]?f+" "+parts[1][0]+"׳":f}
 const blockLbl=s=>DSd(cd(s.t))+" "+hh((s.t+ORG)%24)+" ← "+DSd(cd(s.e))+" "+hh((s.e+ORG)%24);
 function auto(mode){const w=weekISO;const ex=(schedules[w]||{}).a||{};const ws=pISO(w),lv={};const ua=unavail(w);for(const p in ua)lv[p]=ua[p];
@@ -531,7 +538,35 @@ function personSheet(pid,s){const w=weekISO,A=analyze(w),p=pById()[pid];if(!p)re
   el("h3",{style:"margin:10px 0 2px",text:"המשמרות השבוע"}),
   mine.length?mine.map(line):el("div",{class:"mut",text:"לא משובץ השבוע"}),
   (A.ua[pid]||[]).length?el("div",{class:"mut",style:"margin-top:8px",text:"🏠 "+(A.ua[pid]||[]).map(u=>u.label+" ("+DSd(cd(Math.max(0,u.s)))+" ← "+DSd(cd(Math.min(168,u.e)))+")").join(" · ")}):null,
+  s&&swOf(w,s.key).length?el("div",{style:"margin-top:8px"},el("h3",{style:"margin:4px 0",text:"החלפות זמניות במשמרת הזאת"}),swOf(w,s.key).map(x=>el("div",{class:"swb"},el("span",{class:"sp"},el("b",{text:nm(x.sub)}),el("div",{class:"mut",text:swT(w,x.sm)+"–"+swT(w,x.em)+" · במקום "+nm(x.orig)})),(isEd||x.by===myUid)&&el("button",{class:"b d s",text:"בטל",onclick:()=>{delSwap(x);close()}})))):null,
+  s&&(cfg.tasks.find(q=>q.id===s.task)||{}).standby&&pid===A.a[s.key]?el("button",{class:"b p",style:"margin-top:10px",text:"🔄 החלפה זמנית (עד 60 דק׳)",onclick:()=>{if(db&&!myUid)return toast("צריך להיכנס עם חשבון");close();swapSheet(s,A)}}):null,
   isEd&&s?el("button",{class:"b p",style:"margin-top:10px",text:"החלף חייל / הסר שיבוץ",onclick:()=>{close();picker(s)}}):null)))}
+function swapSheet(s,A){const w=weekISO,L=$("#layer"),close=()=>L.replaceChildren();const cur=A.a[s.key],lead=!!s.pos.need;
+ const base=Math.round(s.t*60),end=Math.round(s.e*60),nowM=Math.round((Date.now()-pISO(w).getTime())/60000);
+ const toInp=m=>{const d=swAbs(w,m);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes())};
+ let sel=null;
+ const st=el("input",{type:"datetime-local",step:"60",min:toInp(base),max:toInp(end-1),value:toInp(nowM>=base&&nowM<end?nowM:base)});
+ const du=el("select",null,[5,10,15,20,30,45,60].map(n=>el("option",{value:String(n),text:n+" דקות"})));du.value="30";
+ const win=()=>{const a=Math.round((new Date(st.value).getTime()-pISO(w).getTime())/60000);return{a,b:a+(+du.value)}};
+ const warnsOf=(p,a0,b0)=>{const a=a0/60,b=b0/60,wr=[],inf=[];const ua=(A.ua[p.id]||[]).find(u=>a<u.e&&u.s<b);if(ua)wr.push(["b","🏠 בבית ("+ua.label+")"]);
+  (A.per[p.id]||[]).forEach(x=>{const k=cfg.tasks.find(q=>q.id===x.task)||{};if(a<x.e&&x.t<b)wr.push(["b",k.standby?"⛔ כבר בכוננות סוואנה בזמן הזה":"⛔ עכשיו ב"+taskName(x.task).replace("שמירה – עמדה ","שמירה ").replace("נת״מ 105 – צוות קבוע","נת״מ")]);else if(x.e<=a&&a<x.e+(k.rest||0))inf.push("במנוחה אחרי "+taskName(x.task).replace("שמירה – עמדה ","שמירה "))});
+  swaps.forEach(x=>{if(x.sub===p.id&&a0<x.em&&x.sm<b0)wr.push(["w","⚠ כבר מחליף מישהו בזמן הזה"])});return{wr,inf}};
+ const box=el("div"),msg=el("div",{class:"mut"}),ok=el("button",{class:"b p",style:"margin-top:10px;width:100%",text:"בחר מחליף"});
+ const fill=()=>{const{a,b}=win();box.replaceChildren();msg.textContent="";msg.className="mut";
+  if(!st.value||isNaN(a)){ok.disabled=true;return}
+  if(a<base||b>end){msg.className="wm";msg.textContent="ההחלפה חייבת להיות בתוך המשמרת: "+swT(w,base)+"–"+swT(w,end)}
+  const rows=cfg.people.filter(p=>p.active&&!p.abroad&&!p.hq&&p.id!==cur&&(!lead||(p.tags||[]).includes(s.pos.need))).map(p=>Object.assign({p},warnsOf(p,a,b))).sort((x,y)=>(x.wr.length-y.wr.length)||x.p.name.localeCompare(y.p.name,"he"));
+  rows.forEach(r=>box.append(el("button",{class:"pr swp"+(sel===r.p.id?" on":""),onclick:()=>{sel=r.p.id;fill()}},el("div",{text:em(r.p)+" "+r.p.name+(sel===r.p.id?" ✓":"")}),r.wr.map(c=>el("div",{class:"swn "+c[0],text:c[1]})),r.inf.map(t=>el("div",{class:"swn i",text:t})))));
+  const cw=sel?(rows.find(r=>r.p.id===sel)||{wr:[]}).wr:[];ok.disabled=!sel;ok.textContent=!sel?"בחר מחליף":cw.length?"אשר בכל זאת (יש אזהרה)":"אשר החלפה";ok.className="b p"+(cw.length?" d":"")};
+ st.onchange=fill;du.onchange=fill;
+ ok.onclick=()=>{const{a,b}=win();if(!sel||isNaN(a))return;if(a<base||b>end||b-a>SWMAX||b<=a)return toast("הזמן חייב להיות בתוך המשמרת ועד "+SWMAX+" דקות");
+  if(swOf(w,s.key).some(x=>a<x.em&&x.sm<b))return toast("כבר יש החלפה בזמן הזה");
+  const r={id:"s"+Date.now()+Math.random().toString(36).slice(2,5),w,key:s.key,orig:cur,sub:sel,sm:a,em:b,by:myUid||"local",at:Date.now()};swaps.push(r);saveSwap(r);close();render();toast("ההחלפה נרשמה: "+nm(sel)+" "+swT(w,a)+"–"+swT(w,b))};
+ L.replaceChildren(el("div",{class:"sheet",onclick:e=>{if(e.target.classList.contains("sheet"))close()}},el("div",null,
+  el("div",{class:"row"},el("b",{text:"החלפה זמנית · "+s.pos.label+" · "+DSd(cd(s.t))+" "+hh(s.h)+"–"+hh(s.h+(s.e-s.t))}),el("span",{class:"sp"}),el("button",{class:"b s",text:"סגור",onclick:close})),
+  el("div",{class:"mut",style:"margin:4px 0",text:"מחליפים את "+nm(cur)+" לזמן קצר בלבד – השיבוץ של המשמרת לא משתנה."}),
+  el("div",{class:"row"},el("label",{class:"f"},"מתי מתחילה ההחלפה",st),el("label",{class:"f"},"כמה זמן (עד 60 דק׳)",du)),msg,
+  el("div",{class:"mut",style:"margin-top:6px",text:"בחר מי מחליף. עדיף מי שבאוויר או במנוחה – מי שבשמירה, בחמל, בנת״מ או בבית מסומן באזהרה."}),box,ok)));fill()}
 function picker(s){const w=weekISO,A=analyze(w),cur=A.a[s.key],sts=stats([w]);const L=$("#layer");
  const close=()=>L.replaceChildren();
  const set=pid=>{const x=schedules[w]||{a:{}};const a=Object.assign({},x.a);if(pid)a[s.key]=pid;else delete a[s.key];schedules[w]={a,updated:Date.now()};saveWeek(w);close();render()};
@@ -769,7 +804,7 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798142560";
+const BUILD="1798194179";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
@@ -798,6 +833,7 @@ function bootFb(){
   let wkInit=false;tm(()=>db.doc("config/main").onSnapshot(s=>{if(s.exists){cfg=normCfg(cp(s.data()));if(!wkInit){wkInit=true;initWeek()}}softRender()},er));
   tm(()=>db.collection("schedule").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=cp(d.data()));schedules=o;softRender()},er));
   tm(()=>db.collection("home").onSnapshot(q=>{homes=q.docs.map(d=>Object.assign({id:d.id},cp(d.data())));softRender()},er));
+  tm(()=>db.collection("swaps").onSnapshot(q=>{swaps=q.docs.map(d=>Object.assign({id:d.id},cp(d.data())));softRender()},er));
   tm(()=>db.collection("decisions").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data().status);decisions=o;softRender()},er));
   srvSync(fs).then(()=>{softRender();LD.done()}).catch(()=>LD.done());
   let first=true;
