@@ -136,7 +136,7 @@ function taskPositions(t,k){
   const a=[]; if(t.lead) a.push({label:t.lead.label,need:t.lead.need});
   (t.extra||[]).forEach(x=>a.push({label:x.label,need:x.need}));
   const n=(t.counts&&k!==undefined&&t.counts[k]!==undefined)?t.counts[k]:t.count;
-  for(let i=0;i<n;i++) a.push({label:t.label,need:null,pref:(t.id==="patrol"&&i===0)?"psq":null});
+  for(let i=0;i<n;i++) a.push({label:t.label,need:null,pref:(t.id==="patrol"&&i===0)?"psq":(t.id==="nat"&&i===0)?"pumah":null});
   return a;
 }
 function genSlots(cfg){
@@ -430,6 +430,7 @@ function analyze(w){const {v,m}=slotsOf(w),a=(schedules[w]||{}).a||{},ua=unavail
  for(const s of v){const pid=a[s.key];if(!pid){gaps.push(s);continue}(per[pid]=per[pid]||[]).push(s)}
  for(const pid in per)for(const s of per[pid]){const c=check(pid,s,per[pid],ua);if(c.length)warns[s.key]=c}
  cfg.tasks.filter(k=>k.prefer).forEach(k=>{const g={};v.filter(s=>s.task===k.id&&!s.pos.need).forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const t0=+tt,t1=Math.max(...L.map(s=>s.e));const has=v.filter(s=>s.task===k.id&&!s.pos.need&&s.t<t1&&t0<s.e).some(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes(k.prefer)});if(!has){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"אין נהג פומ״ה בכוננות הזאת"}])}}});
+ cfg.tasks.filter(k=>k.id==="nat").forEach(k=>{const g={};v.filter(s=>s.task==="nat").forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const n=L.filter(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes("pumah")}).length;if(n<2){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"בנת״מ צריכים שני נהגי פומ״ה (יש "+n+")"}])}}});
  return {a,per,warns,gaps,ua}}
 const sev=c=>c.some(x=>x.k!=="role")?"bad":"warn";
 
@@ -848,7 +849,7 @@ function repTxt(d,srt){const g=d.g,L=[["🟢 במוצב",g.post],["🏠 בבית
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798613442";
+const BUILD="1798631442";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
