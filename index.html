@@ -829,14 +829,14 @@ function vSet(m){back(m);if(!isEd){m.append(el("div",{class:"card",text:"ההג�
 /* ---------- one report: post / home / exit by day ---------- */
 let repOpen={};
 function repDays(){const out=[],now=new Date(),f=pISO(cfg.firstWeek);for(let i=0;i<cfg.weeks;i++){const w=toISO(addD(f,7*i)),ws=pISO(w),ua=unavail(w);for(let k=0;k<7;k++){const d0=new Date(+ws+k*864e5),d1=new Date(+d0+864e5);const g={post:[],home:[],exit:[],abroad:[]};
-  cfg.people.filter(p=>p.active).forEach(p=>{if(p.abroad){g.abroad.push(p);return}if(p.hq){g.post.push(p);return}
+  cfg.people.filter(p=>p.active).forEach(p=>{if(p.avail&&p.avail.length)return;if(p.abroad){g.abroad.push(p);return}
    const iv=(ua[p.id]||[]).filter(u=>!/^חפ״ק/.test(u.label||"")).sort((a,b)=>a.s-b.s),lo=24*k,hi=lo+24;let cur=lo,ex=false;
    for(const u of iv){if(u.e<=cur)continue;if(u.s>cur+0.01)break;cur=Math.max(cur,u.e);if(cur>=hi-0.01)break}
-   const full=cur>=hi-0.01;if(full){const used=iv.filter(u=>u.s<hi&&u.e>lo);ex=used.some(u=>u.label==="יציאה");(ex?g.exit:g.home).push(p)}else g.post.push(p)});
+   const full=cur>=hi-0.01;if(p.hq&&!iv.some(u=>u.s<hi&&u.e>lo))return;if(full){const used=iv.filter(u=>u.s<hi&&u.e>lo);ex=used.some(u=>u.label==="יציאה");(ex?g.exit:g.home).push(p)}else g.post.push(p)});
   out.push({w,k,d0,d1,g,now:now>=d0&&now<d1})}}return out}
 function vRep(m){m.append(el("button",{class:"b s",style:"margin:4px 0",text:"חזרה ›",onclick:()=>{tab="set";render()}}));
  const days=repDays(),srt=a=>a.slice().sort((x,y)=>x.name.localeCompare(y.name,"he")).map(p=>sn(p.id)).join(", ");
- m.append(el("div",{class:"card"},el("h3",{text:"דוח אחד"}),el("div",{class:"mut",text:"היום נספר מ-12:00 עד 12:00. חייל נחשב בבית (או ביציאה) רק אם היה בבית בכל 24 השעות. מי שיצא באותו בוקר או חזר באותו יום נחשב במוצב. מי שבעמדה (נת״מ, סיור, חפ״ק, ש״ג ושאר) הוא במוצב. ׳ביציאה׳ = בקשת יציאה מאושרת."})));
+ m.append(el("div",{class:"card"},el("h3",{text:"דוח אחד"}),el("div",{class:"mut",text:"היום נספר מ-12:00 עד 12:00. חייל נחשב בבית (או ביציאה) רק אם היה בבית בכל 24 השעות. חיילים שאינם במחלקה (אורחים) לא נספרים, וחיילי חפ״ק נספרים רק בימים שיש להם יציאה. מי שיצא באותו בוקר או חזר באותו יום נחשב במוצב. מי שבעמדה (נת״מ, סיור, חפ״ק, ש״ג ושאר) הוא במוצב. ׳ביציאה׳ = בקשת יציאה מאושרת."})));
  days.forEach(d=>{const key=d.w+"_"+d.k,open=repOpen[key]!==undefined?repOpen[key]:d.now,g=d.g;
   m.append(el("div",{class:"card"+(d.now?" on":"")},el("button",{class:"pr",style:"width:100%",onclick:()=>{repOpen[key]=!open;render()}},
    el("span",{class:"sp"},el("div",{text:(d.now?"● ":"")+DS[d0d(d)]+" "+dm(d.d0)+" 12:00 ← "+DS[d.d1.getDay()]+" "+dm(d.d1)}),el("div",{class:"mut",text:"במוצב "+g.post.length+" · בבית "+g.home.length+" · ביציאה "+g.exit.length+(g.abroad.length?" · בחו״ל "+g.abroad.length:"")})),el("span",{text:open?"▾":"▸"})),
@@ -848,7 +848,7 @@ function repTxt(d,srt){const g=d.g,L=[["🟢 במוצב",g.post],["🏠 בבית
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798612889";
+const BUILD="1798613442";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
