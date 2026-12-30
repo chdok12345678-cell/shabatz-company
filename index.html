@@ -17,6 +17,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#161a18;--card:#1f2523;--ink:#e8ede9;--mut:#9aa59e;--line:#323a36;--acc:#6fcf9f;--acc2:#223a2e;--bad:#ff8b7b;--bad2:#3d2420;--warn:#f0b35a;--warn2:#3a2f1a;--ok:#6fcf9f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.fld{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:14px}.fld select,.fld input{width:100%;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -202,7 +203,7 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
       if(s.pos.need&&!p.tags.includes(s.pos.need)) continue;
       if(!s.pos.need&&(p.tags.includes("cmd")||p.tags.includes("natcmd"))) continue;
       if(onLeave(leavesBy[p.id]||[],s.t,s.e)) continue;
-      if(p.tags.includes("guardonly")&&catOf[s.task]!=="guard") continue;
+      if(p.tags.includes("guardonly")&&catOf[s.task]!=="guard"&&s.task!=="hamal") continue;
       if(s.block&&s.task!=="natcmd"&&st[p.id].cnt[catOf[s.task]]) continue;
       if(conflictsWith(st[p.id].ivs,s.t,s.e,s.rest)) continue;
       const cat=catOf[s.task];
@@ -224,7 +225,7 @@ function autoOnce(cfg,existing,leavesBy,mode,noise){
   const busy={};people.forEach(p=>busy[p.id]=[]);for(const k in assign){const sl=byKey[k];if(sl&&busy[assign[k]])busy[assign[k]].push({s:sl.t,e:sl.e,rest:sl.rest})}
   const svc={};people.forEach(p=>svc[p.id]=0);const svIv={};people.forEach(p=>svIv[p.id]=[]);
   const svOk=(p,s,lead)=>{if(onLeave(leavesBy[p.id]||[],s.t,s.e))return null;const tg=p.tags||[];if(lead){if(!tg.includes(s.pos.need))return null}else if(tg.includes("cmd")||tg.includes("natcmd")||tg.includes("guardonly"))return null;
-    if(svIv[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;if(busy[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;return busy[p.id].some(v=>s.t>=v.e&&s.t<v.e+v.rest)?2:1};
+    if(svIv[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;if(busy[p.id].some(v=>s.t<v.e&&v.s<s.e))return null;return (busy[p.id].some(v=>s.t>=v.e&&s.t<v.e+v.rest)?2:1)+(((s.t%24)===18&&s.t>=(cfg._nopost||0)&&busy[p.id].some(v=>v.e===s.t-3&&v.e-v.s===3))?20:0)};
   const svBy={},svAll=[];const SVR=3,nr=(p,s)=>{let n=0;busy[p.id].forEach(v=>{if(v.e<=s.t&&s.t-v.e<SVR)n++;if(v.s>=s.e&&v.s-s.e<SVR)n++});return n};
   svSlots.forEach(s=>{const lead=!!s.pos.need;const prevT=s.t-((cfg.tasks.find(t=>t.id===s.task)||{}).len||6);const prevSet=new Set((svBy[prevT]||[]).filter(x=>x.lead===lead).map(x=>x.pid));let pid=svEx[s.key];if(pid){const p=people.find(x=>x.id===pid);if(!p||!svOk(p,s,lead))pid=null}
     if(!pid){let bp=null,bs=1e9;for(const p of people){const c=svOk(p,s,lead);if(!c)continue;const pf=(cfg.tasks.find(t=>t.id===s.task)||{}).prefer;const sc=c*100+nr(p,s)*1000+svc[p.id]*10+(noise?Math.random()*5:0)-((pf&&!lead&&p.tags.includes(pf)&&!svAll.some(x=>!x.lead&&x.s<s.e&&s.t<x.e&&x.pf))?300:0)-(lead?(()=>{const L=(cfg.tasks.find(t=>t.id===s.task)||{}).len||6,h=(t)=>(svBy[t]||[]).some(x=>x.lead&&x.pid===p.id);return h(s.t-L)?(h(s.t-2*L)?-500:150):0})():(prevSet.has(p.id)?150:0))-(PR.bud[p.id]||[]).reduce((t,b)=>{if(b.task&&b.task!==s.task)return t;const gI=svBy[s.t]||[];if(!gI.some(x=>x.pid===b.id))return t;if(b.one&&gI.some(x=>!x.lead&&x.pid!==p.id&&x.pid!==b.id&&(PR.bud[b.id]||[]).some(y=>y.one&&y.id===x.pid)))return t;return t+b.w},0);if(sc<bs){bs=sc;bp=p}}pid=bp&&bp.id}
@@ -258,7 +259,7 @@ function optimizeAssign(cfg,slots,byKey,people,assign,fresh,leavesBy,catOf,PR){
   const movable=Object.keys(fresh).filter(k=>assign[k]&&byKey[k]&&!byKey[k].pos.need&&!byKey[k].pos.pref);
   const J0=()=>people.reduce((t,p)=>t+f(p,mine[p.id]),0);
   if(movable.length<2) return J0();
-  const allowed=(p,k)=>{const s=byKey[k];if(special(p))return false;if(tg(p,"guardonly")&&catOf[s.task]!=="guard")return false;if(onLeave(leavesBy[p.id]||[],s.t,s.e))return false;return true};
+  const allowed=(p,k)=>{const s=byKey[k];if(special(p))return false;if(tg(p,"guardonly")&&catOf[s.task]!=="guard"&&s.task!=="hamal")return false;if(onLeave(leavesBy[p.id]||[],s.t,s.e))return false;return true};
   let seed=(Date.now()%100000)+7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
   const cur={};people.forEach(p=>cur[p.id]=f(p,mine[p.id]));
   const rem=(arr,k)=>arr.filter(v=>v.key!==k);
@@ -337,7 +338,7 @@ const wLabel=w=>{const s=pISO(w);return dm(s)+" – "+dm(addD(s,6))};
 const wkOf=d=>toISO(sunday(new Date(+d-ORG*36e5)));
 
 let _sc={k:"",v:null};
-const cfgFor=w=>Object.assign({},cfg,{_skip:(w===cfg.firstWeek?(cfg.firstStart||0):0)});
+const cfgFor=w=>Object.assign({},cfg,{_skip:(w===cfg.firstWeek?(cfg.firstStart||0):0),_nopost:(w==="2026-12-30"?36:0)});
 const okW=w=>pISO(w).getDay()===cfg.dow;
 function slotsOf(w){w=w||weekISO;const sk=(w===cfg.firstWeek&&cfg.firstStart)||0;const k=JSON.stringify([cfg.tasks,cfg.offset,sk]);if(_sc.k!==k){const all=genSlots(cfg),m={},v=clipSlots(all,sk);all.forEach(s=>m[s.key]=s);v.forEach(s=>m[s.key]=s);_sc={k,v,m}}return _sc}
 function toast(m){const t=el("div",{class:"toast",text:m});document.body.append(t);setTimeout(()=>t.remove(),Math.max(2600,m.length*70))}
@@ -416,7 +417,7 @@ function check(pid,s,mine,ua){const w=[];const sv=t=>!!(cfg.tasks.find(q=>q.id==
  if(!p){return [{k:"bad",m:"אדם שנמחק מהרשימה"}]}
  if(!p.active)w.push({k:"bad",m:"מסומן כלא פעיל"});
  if(p.abroad)w.push({k:"bad",m:"בחו״ל כל הסבב"});
- {const k=cfg.tasks.find(q=>q.id===s.task)||{};if(isEd&&(p.tags||[]).includes("guardonly")&&!(!k.lead&&k.count===1&&k.type!=="block"))w.push({k:"role",m:"מסומן: רק שמירות"})}
+ {const k=cfg.tasks.find(q=>q.id===s.task)||{};if(isEd&&(p.tags||[]).includes("guardonly")&&!(!k.lead&&k.count===1&&k.type!=="block")&&s.task!=="hamal")w.push({k:"role",m:"מסומן: רק שמירות"})}
  if(s.pos.need&&!p.tags.includes(s.pos.need))w.push({k:"role",m:"לא התפקיד שלו – נדרש "+s.pos.label});
  (ua[pid]||[]).forEach(u=>{if(s.t<u.e&&u.s<s.e)w.push({k:"home",m:"מוגדר בבית: "+u.label})});
  for(const o of mine){if(o.key===s.key)continue;
@@ -429,6 +430,7 @@ const taskName=id=>(cfg.tasks.find(t=>t.id===id)||{name:id}).name;
 function analyze(w){const {v,m}=slotsOf(w),a=(schedules[w]||{}).a||{},ua=unavail(w),per={},warns={},gaps=[];
  for(const s of v){const pid=a[s.key];if(!pid){gaps.push(s);continue}(per[pid]=per[pid]||[]).push(s)}
  for(const pid in per)for(const s of per[pid]){const c=check(pid,s,per[pid],ua);if(c.length)warns[s.key]=c}
+ for(const pid in per)for(const s of per[pid]){if(s.task==="savana"&&s.t%24===18&&s.t>=(w==="2026-12-30"?36:0)&&per[pid].some(x=>x.e===s.t-3&&x.e-x.t===3))warns[s.key]=(warns[s.key]||[]).concat([{k:"rest",m:"שמר בש״ג 00:00–03:00 ועולה לכוננות ב-06:00 (אין חלופה הוגנת)"}])}
  cfg.tasks.filter(k=>k.prefer).forEach(k=>{const g={};v.filter(s=>s.task===k.id&&!s.pos.need).forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const t0=+tt,t1=Math.max(...L.map(s=>s.e));const has=v.filter(s=>s.task===k.id&&!s.pos.need&&s.t<t1&&t0<s.e).some(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes(k.prefer)});if(!has){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"אין נהג פומ״ה בכוננות הזאת"}])}}});
  cfg.tasks.filter(k=>k.id==="nat").forEach(k=>{const g={};v.filter(s=>s.task==="nat").forEach(s=>(g[s.t]=g[s.t]||[]).push(s));for(const tt in g){const L=g[tt];if(!L.some(s=>a[s.key]))continue;const n=L.filter(s=>{const p=pById()[a[s.key]];return p&&(p.tags||[]).includes("pumah")}).length;if(n<2){const f=L.find(s=>a[s.key]);warns[f.key]=(warns[f.key]||[]).concat([{k:"role",m:"בנת״מ צריכים שני נהגי פומ״ה (יש "+n+")"}])}}});
  return {a,per,warns,gaps,ua}}
@@ -861,7 +863,7 @@ function repTxt(d,srt){const g=d.g,L=[["🟢 במוצב",g.post],["🏠 בבית
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798632932";
+const BUILD="1798665332";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
