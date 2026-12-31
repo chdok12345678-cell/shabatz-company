@@ -128,7 +128,7 @@ function defaultCfg(){
       {id:"post",name:"ש״ג",len:3,rest:6,lead:null,count:1,label:"שומר"},
       {id:"nat",name:"נת״מ 105 – צוות קבוע",type:"block",blocks:[0,93],end:168,counts:[6,6],extra:[{label:"נהג פומ״ה",need:"pumah"}],len:60,rest:0,lead:null,count:6,label:"לוחם"},
       {id:"natcmd",name:"נת״מ 105 – מפקד",type:"block",blocks:[0,93],end:168,len:93,rest:0,lead:{label:"מפקד נת״מ",need:"natcmd"},count:0,label:"מפקד"},
-      {id:"savana",name:"כוננות סוואנה",len:6,rest:6,lead:{label:"מפקד כוננות",need:"cmd"},count:5,label:"כונן",standby:true,prefer:"pumah"}
+      {id:"savana",name:"כוננות סוואנה",len:6,rest:6,lead:{label:"מפקד כוננות",need:"cmd"},count:4,label:"כונן",standby:true,prefer:"pumah"}
     ],
     people:DEFAULT_PEOPLE.map((p,i)=>({id:"p"+(i+1),name:p[0],role:p[1],tags:p[2],emoji:p[3]||"",abroad:!!p[4],hq:!!p[5],active:true}))
   };
@@ -163,7 +163,7 @@ function genSlots(cfg){
     if(task.id==="savana"&&cfg._sv12!==undefined){for(let t=cfg._sv12;t<168;t+=12){taskPositions(task).forEach((pos,i)=>slots.push({key:task.id+"_"+t+"_"+i,task:task.id,ti,t,e:t+12,i,pos,rest:task.rest,d:Math.floor(t/24),h:(t+ORG)%24}))}}
   });
   const bnd=[];cfg.tasks.forEach(t=>{if(t.type==="block")(t.blocks||[]).slice(1).forEach(x=>{if(!bnd.includes(x))bnd.push(x)})});
-  const out=[];slots.forEach(sl=>{const tk=cfg.tasks[sl.ti];const lastI=((tk.lead?1:0)+tk.count)-1;const bb=(tk.standby&&sl.i>=lastI-1&&sl.i>=(tk.lead?1:0)&&!sl.pos.need)?bnd.find(x=>sl.t<x&&x<sl.e):undefined;
+  const out=[];slots.forEach(sl=>{const tk=cfg.tasks[sl.ti];const lastI=((tk.lead?1:0)+tk.count)-1;const bb=(tk.standby&&(sl.e-sl.t===12||sl.i>=lastI-1)&&sl.i>=(tk.lead?1:0)&&!sl.pos.need)?bnd.find(x=>sl.t<x&&x<sl.e):undefined;
     if(bb===undefined){out.push(sl);return}
     out.push(Object.assign({},sl,{e:bb}));out.push(Object.assign({},sl,{key:sl.task+"_"+bb+"_"+sl.i,t:bb,d:Math.floor(bb/24),h:(bb+ORG)%24}))});
   slots.length=0;out.forEach(x=>slots.push(x));
@@ -870,7 +870,7 @@ function repTxt(d,srt){const g=d.g,L=[["🟢 במוצב",g.post],["🏠 בבית
 /* ---------- boot ---------- */
 document.addEventListener("DOMContentLoaded",()=>{$("#fab").addEventListener("click",()=>{if(tab!=="ask")prevTab=tab;tab="ask";render()})});
 const FBCFG={"apiKey":"AIzaSyC6msA0qEXg_W5qWxJIEpApA6UejVP72f8","authDomain":"shabatz-company.firebaseapp.com","projectId":"shabatz-company","storageBucket":"shabatz-company.firebasestorage.app","messagingSenderId":"394770696467","appId":"1:394770696467:web:9c5e22c81d7ae32b25f2e6"};
-const BUILD="1798710671";
+const BUILD="1798711054";
 const LD={p:0,set(n){if(n<=LD.p)return;LD.p=n;const c=document.getElementById("ldc"),t=document.getElementById("ldp");if(c)c.style.strokeDashoffset=String(251.3*(1-n/100));if(t)t.textContent=n+"%"},done(){LD.set(100);setTimeout(()=>{const e=document.getElementById("ld");if(e){e.classList.add("x");setTimeout(()=>{e.remove()},400)}},250)}};
 async function verCheck(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();if(t.indexOf('const BUILD="'+BUILD+'"')<0&&!sessionStorage.getItem("shabatz_rl")){sessionStorage.setItem("shabatz_rl","1");try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload();return false}if(t.indexOf('const BUILD="'+BUILD+'"')>=0)sessionStorage.removeItem("shabatz_rl")}catch(e){}return true}
 async function srvSync(fs){let n=0;await Promise.all([fs.doc(UP("config/main")),fs.collection(UP("schedule")),fs.collection(UP("home"))].map(x=>x.get({source:"server"}).then(()=>{n++;LD.set(55+n*15)}).catch(()=>{n++})))}
